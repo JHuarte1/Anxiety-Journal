@@ -1,0 +1,26 @@
+{
+  "name": "tradewise-academy",
+  "version": "1.0.0",
+  "description": "Interactive lessons, backtests, case studies and an AI tutor for learning evidence-based trading strategies.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JHuarte1/Anxiety-Journal.git"
+  },
+  "author": "",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/JHuarte1/Anxiety-Journal/issues"
+  },
+  "homepage": "https://github.com/JHuarte1/Anxiety-Journal#readme",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.12.0"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  }
+}
