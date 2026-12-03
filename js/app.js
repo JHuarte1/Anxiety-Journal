@@ -93,7 +93,18 @@
   function revokeUrls() { objectUrls.forEach(u => URL.revokeObjectURL(u)); objectUrls = []; }
 
   // ---------- routing
+  // Each new view rises in. Re-renders inside the same view stay still.
+  function animateIn() {
+    if (!app) return;
+    app.classList.remove('enter');
+    void app.offsetWidth;
+    app.classList.add('enter');
+    clearTimeout(animateIn.t);
+    animateIn.t = setTimeout(() => app.classList.remove('enter'), 900);
+  }
+
   function route() {
+    animateIn();
     stopTick();
     revokeUrls();
     const parts = location.hash.replace(/^#\/?/, '').split('/');
@@ -109,10 +120,12 @@
     }
     if (parts[0] === 'session') return session ? renderSession() : (location.hash = '#/');
     if (parts[0] === 'settings') return viewSettings();
+    if (parts[0] === 'about') return viewAbout();
     return viewHome();
   }
 
   function abandonSession() {
+    Listen.stop(); Speak.stop();
     if (Voice.Rec.active) Voice.Rec.stop();
     session = null;
   }
@@ -158,7 +171,7 @@
           <div><b>1</b>Read the examiner's question.</div>
           <div><b>2</b>Think it through while the timer runs.</div>
           <div><b>3</b>Answer out loud, and record yourself if you like.</div>
-          <div><b>4</b>Compare, refine your answer, and rate yourself honestly.</div>
+          <div><b>4</b>Get graded on the key points, then hear the simple answer read aloud.</div>
         </div>
         <p class="faint" style="margin-top:12px">Earn points, master each topic, fly every checkride scenario, and pass a Mock Oral to unlock your <strong>Ready for Checkride</strong> sign-off.</p>
       </section>
@@ -172,11 +185,11 @@
   function studyListHtml(st) {
     const weak = st.topicStats.filter(t => t.weak);
     const uncovered = st.topicStats.filter(t => t.cov < REQ.coverage).map(t => t.t);
-    if (!st.practiced) return '<p><strong>Where to start:</strong> fly a 10-question practice flight to see where you stand. Anything you rate "Needs work" will show up here with the reference to study.</p>';
+    if (!st.practiced) return '<p><strong>Where to start:</strong> fly a 10-question practice flight to see where you stand. Anything graded "Needs work" will show up here with the reference to study.</p>';
     let html = '';
     if (weak.length) {
       html += '<p><strong>Study these before practicing them again:</strong></p><ul class="study-list">' +
-        weak.map(t => `<li><strong>${esc(t.t)}</strong>${t.needs ? `: ${t.needs} question${t.needs > 1 ? 's' : ''} rated "Needs work"` : ': scores are low'}${t.refs.length ? `<br><span class="ref">📖 ${t.refs.map(esc).join(' · ')}</span>` : ''}</li>`).join('') + '</ul>';
+        weak.map(t => `<li><strong>${esc(t.t)}</strong>${t.needs ? `: ${t.needs} question${t.needs > 1 ? 's' : ''} graded "Needs work"` : ': scores are low'}${t.refs.length ? `<br><span class="ref">📖 ${t.refs.map(esc).join(' · ')}</span>` : ''}</li>`).join('') + '</ul>';
     }
     if (uncovered.length) html += `<p class="faint" style="margin-top:10px">Not practiced enough yet: ${uncovered.map(esc).join(', ')}.</p>`;
     if (st.weakDrills.length) html += `<p style="margin-top:10px"><strong>Visuals to review:</strong> ${st.weakDrills.map(k => `<a href="#/m/${st.def.id}/drills/${k}">${esc(Drills.TYPES[k].name)}</a>`).join(', ')}. Review them in the FAA Chart User's Guide, the AIM, or the Instrument Flying Handbook, then try again.</p>`;
@@ -211,7 +224,7 @@
         <a class="tile" href="#/m/${mid}/practice"><span class="t-icon">✈️</span><strong>Practice</strong><small>Shuffled questions with a think timer</small></a>
         <a class="tile" href="#/m/${mid}/drills"><span class="t-icon">🧭</span><strong>Visual drills</strong><small>VORs, charts, signs${mid === 'instrument' ? ', holds, plates' : ''}, and instruments</small></a>
         <a class="tile" href="#/m/${mid}/scenarios"><span class="t-icon">🗺️</span><strong>Checkride scenarios</strong><small>${st.scenDone} of ${d.scenarios.length} complete</small></a>
-        <button class="tile" data-act="review" data-mid="${mid}" ${review ? '' : 'aria-disabled="true"'}><span class="t-icon">🔁</span><strong>Review pattern</strong><small>${review ? `${review} question${review > 1 ? 's' : ''} rated "Needs work"` : 'Nothing to review right now'}</small></button>
+        <button class="tile" data-act="review" data-mid="${mid}" ${review ? '' : 'aria-disabled="true"'}><span class="t-icon">🔁</span><strong>Review pattern</strong><small>${review ? `${review} question${review > 1 ? 's' : ''} graded "Needs work"` : 'Nothing to review right now'}</small></button>
         <button class="tile" data-act="mock" data-mid="${mid}" ${st.mockUnlocked ? '' : 'aria-disabled="true"'}><span class="t-icon">📋</span><strong>Mock Oral</strong><small>${st.mockUnlocked ? `${REQ.mockSize} questions + 1 scenario, no topic filter` : `🔒 Unlocks at ${fmt(Math.round(d.goal * REQ.mockUnlock))} points`}</small></button>
       </div>
       <section class="card">
@@ -416,14 +429,15 @@
         <fieldset><legend>Theme</legend><div class="seg">
           ${[['auto', 'Match device'], ['day', '☀️ Dawn'], ['night', '🌙 Night flight']].map(([v, l]) => `<label><input type="radio" name="theme" value="${v}" ${S.settings.theme === v ? 'checked' : ''}>${l}</label>`).join('')}
         </div></fieldset>
-        <label class="switch"><input type="checkbox" id="autorec" ${S.settings.autoRec ? 'checked' : ''}> Start recording automatically when the think timer ends</label>
+        <label class="switch"><input type="checkbox" id="autosay" ${S.settings.autoSay !== false ? 'checked' : ''}> Read the simple answer out loud after each question is graded</label>
+        <label class="switch"><input type="checkbox" id="autorec" ${S.settings.autoRec ? 'checked' : ''}> Also save an audio recording of every answer to play back</label>
         <fieldset><legend>⛽ Fuel stop reminder</legend><div class="seg">
           ${[[0, 'Off'], [30, '30 min'], [45, '45 min'], [60, '60 min'], [90, '90 min']].map(([v, l]) => `<label><input type="radio" name="fuel" value="${v}" ${fuelMins() === v ? 'checked' : ''}>${l}</label>`).join('')}
         </div><p class="faint" style="margin:6px 0 0">After this much study time without a break, you'll get a fuel stop flag suggesting a short break. You can always keep flying.</p></fieldset>
       </section>
       <section class="card">
         <h2>💾 Back up your progress</h2>
-        <p>Your name, points, ratings, notes, and sign-offs save automatically in this browser. Clearing browser data or switching devices will lose them, so download a backup now and then. Restore it on any device.</p>
+        <p>Your name, points, grades, notes, and sign-offs save automatically in this browser. Clearing browser data or switching devices will lose them, so download a backup now and then. Restore it on any device.</p>
         <div class="row"><button class="btn" data-act="export">Download backup</button><label class="btn ghost" tabindex="0">Restore from backup<input type="file" id="import" accept=".json,application/json" hidden></label></div>
         <p class="faint" style="margin-top:10px">Voice recordings stay on this device and aren't included in backups.</p>
       </section>
@@ -435,12 +449,15 @@
         </div>
         <div class="row" style="margin-top:12px"><button class="btn ghost" data-act="clear-audio">Delete all voice recordings</button><button class="btn ghost" data-act="reset-all">Erase everything</button></div>
       </section>
-      <section class="card">
-        <h2>About Cleared to Pass</h2>
-        <p>Cleared to Pass is a confidence tool for practicing oral exam answers out loud. It doesn't replace your study materials, ground school, or your instructor. Answers are written from the FARs, AIM, and FAA handbooks, but regulations change, so verify against current official sources. The sign-off is a personal milestone, not an FAA endorsement.</p>
+      <section class="card disclaimer">
+        <h2>Disclaimer</h2>
+        <p>Cleared to Pass is a confidence tool for practicing oral exam answers out loud. It doesn't replace your study materials, ground school, or your instructor. Answers are written from the FARs, AIM, and FAA handbooks, but regulations change, so always verify answers against current FAA regulations and publications.</p>
+        <p>Grading is automatic: your spoken or typed answer is checked against the key points an examiner wants to hear. It's a practice score, not a judgment of your knowledge. The charts and instrument pictures are drawn for training and are not for navigation. The sign-off is a personal milestone, not an FAA endorsement.</p>
+        <p class="faint" style="margin:0">Speech-to-text uses your browser's built-in speech recognition. Some browsers (like Chrome) send the audio to their own speech service to turn it into text. Saved recordings stay on this device.</p>
       </section>`;
     document.querySelectorAll('input[name="theme"]').forEach(r => r.addEventListener('change', () => { S.settings.theme = r.value; Store.save(); applyTheme(); }));
     $('#autorec').addEventListener('change', e => { S.settings.autoRec = e.target.checked; Store.save(); });
+    $('#autosay').addEventListener('change', e => { S.settings.autoSay = e.target.checked; Store.save(); });
     document.querySelectorAll('input[name="fuel"]').forEach(r => r.addEventListener('change', () => { S.settings.fuelMins = Number(r.value); Store.save(); }));
     $('#import').addEventListener('change', e => {
       const file = e.target.files[0];
@@ -452,6 +469,42 @@
       };
       reader.readAsText(file);
     });
+  }
+
+  // ---------- about
+  function viewAbout() {
+    app.innerHTML = `
+      <a class="back" href="#/">← Home</a>
+      <section class="about-hero">
+        <div class="about-mark" aria-hidden="true">${PLANE}</div>
+        <p class="eyebrow">About Cleared to Pass</p>
+        <h1>Built by a pilot who knows<br><span>the checkride nerves.</span></h1>
+      </section>
+      <section class="card about">
+        <h2>Meet Jack</h2>
+        <p>Cleared to Pass was created by Jack, an instrument-rated pilot who loves everything about aviation: the planning, the radios, the weather, the approaches, and the feeling of the wheels leaving the runway. He built this site for one reason: to help other pilots get past their checkride nerves and walk into the oral feeling calm and ready.</p>
+        <p>Jack uses Cleared to Pass himself to prepare for his own checkrides. Every feature here started as something he wanted for his own study: a timer to think before answering, a way to practice out loud instead of just reading, honest grading, and charts that look like the real ones you'll use on the day.</p>
+      </section>
+      <section class="card about">
+        <h2>Why practicing out loud matters</h2>
+        <p>Most pilots know far more than they can say under pressure. You can read a regulation ten times and still freeze when an examiner asks about it across the table. The oral isn't only a test of what you know. It's a test of whether you can explain it clearly while you're nervous.</p>
+        <p>The fix is practice that feels like the real thing. When you've already said an answer out loud dozens of times, the words are there when you need them. That's what Cleared to Pass is for: turning the knowledge you've already studied into answers you can say with confidence.</p>
+      </section>
+      <section class="card about">
+        <h2>What Jack believes</h2>
+        <div class="beliefs">
+          <div><b>Nerves are normal.</b>Every pilot feels them. Preparation is how you fly through them.</div>
+          <div><b>Know where you stand.</b>Honest grading and the Hold Short flag tell you when it's time to go back to the books.</div>
+          <div><b>Learn what you'll actually use.</b>Plates, Chart Supplement entries, and instruments follow the real FAA layouts.</div>
+          <div><b>Take care of the pilot.</b>Breathing before a session and fuel stops during long ones keep studying sustainable.</div>
+        </div>
+      </section>
+      <section class="card about">
+        <h2>From one pilot to another</h2>
+        <p>Whether you're working on your private, your instrument rating, your commercial, or your CFI, you've already done the hard part. You've put in the hours and the study. Now practice saying it, trust your training, and go get that checkride.</p>
+        <p class="sig-line">Blue skies,<br><b>Jack</b></p>
+        <div class="row" style="margin-top:14px"><a class="btn" href="#/">Start practicing</a><a class="btn ghost" href="#/settings">Settings &amp; disclaimer</a></div>
+      </section>`;
   }
 
   // ---------- welcome
@@ -526,6 +579,8 @@
     session.paused = false;
     session.take = null;
     session.recorded = false;
+    session.answer = '';
+    session.graded = null;
     session.encourage = pick(ENCOURAGE);
   }
 
@@ -636,8 +691,8 @@
     const q = it.q;
     const think = session.phase === 'think';
     const recBtn = Voice.Rec.supported
-      ? `<button class="btn rec-btn ${Voice.Rec.active ? 'recording' : ''}" data-act="rec">${Voice.Rec.active ? '<span class="rec-dot"></span> Stop recording' : '🎙️ Record my answer'}</button>`
-      : '<span class="faint">Recording isn\'t available in this browser. Answering out loud works just as well.</span>';
+      ? `<button class="btn ghost small rec-btn ${Voice.Rec.active ? 'recording' : ''}" data-act="rec">${Voice.Rec.active ? '<span class="rec-dot"></span> Stop saving recording' : '💾 Also save a recording to play back'}</button>`
+      : '';
     app.innerHTML = sessionHeader() + `
       <section class="card qcard">
         <div class="qtopic"><span class="pill new">${esc(q.t)}</span>${q.d === 'hard' ? '<span class="pill hard">Deep dive</span>' : ''}</div>
@@ -654,13 +709,73 @@
           <div class="speak">
             <h2>Your turn. Answer out loud.</h2>
             <p class="muted">Speak as if the examiner is across the table. Slow is smooth, and smooth is fast.</p>
-            <div class="row" style="justify-content:center;margin:16px 0 6px">${recBtn}</div>
-            <p class="faint" aria-live="polite">${Voice.Rec.active ? 'Recording… tap stop when you finish.' : session.recorded ? 'Recorded ✓ You\'ll hear it next to the model answer.' : ''}</p>
-            <button class="btn big" data-act="reveal">I've answered. Show the best answer</button>
+            ${answerBox()}
+            <div class="row" style="justify-content:center;margin:14px 0 4px">${recBtn}</div>
+            <p class="faint" aria-live="polite">${Voice.Rec.active ? 'Saving a recording… it stops when you grade.' : session.recorded ? 'Recording saved ✓' : ''}</p>
+            <button class="btn big" data-act="reveal">I'm done. Grade my answer</button>
+            <button class="linkbtn" data-act="giveup" style="display:block;margin:10px auto 0">I don't know this one. Show me the answer</button>
           </div>`}
       </section>
       ${it.scen ? briefDetails(it.scen) : ''}`;
     if (think) startTick();
+    else wireAnswer();
+  }
+
+  // ---------- answering: speech-to-text (or typing) feeds the grader
+  function answerBox() {
+    const typing = session.typing || !Listen.supported;
+    const listening = Listen.on && !typing;
+    return `<div class="answer-in ${listening ? 'listening' : ''}">
+      <div class="answer-in-head">${answerHead()}</div>
+      <textarea id="said" rows="4" placeholder="${typing ? 'Type your answer the way you would say it to the examiner.' : 'Your words show up here as you speak. Fix anything the mic misheard.'}">${esc(session.answer || '')}</textarea>
+      ${!Listen.supported ? '<p class="faint" style="margin:6px 0 0">This browser can\'t turn speech into text. Chrome, Edge, and Safari can. Say your answer out loud first, then type it here to be graded.</p>' : ''}
+      ${session.micBlocked ? '<p class="faint" style="margin:6px 0 0">The microphone was blocked, so you can type your answer instead. To use your voice, allow the microphone for this site in your browser settings.</p>' : ''}
+    </div>`;
+  }
+
+  function answerHead() {
+    const typing = session.typing || !Listen.supported;
+    const listening = Listen.on && !typing;
+    return `${typing ? `<span class="mic off" aria-hidden="true">⌨️</span><b>${Listen.supported ? 'Type your answer' : 'Type what you said'}</b>`
+          : `<span class="mic ${listening ? 'on' : ''}" aria-hidden="true"><i></i>🎤</span><b>${listening ? 'Listening…' : 'Microphone paused'}</b>`}
+        <span class="spacer"></span>
+        ${Listen.supported ? (typing ? '<button class="linkbtn" data-act="use-mic">Use the microphone</button>'
+          : `${listening ? '<button class="linkbtn" data-act="mic-pause">Pause</button>' : '<button class="linkbtn" data-act="mic-on">Resume</button>'}<button class="linkbtn" data-act="type">Type instead</button>`) : ''}`;
+  }
+
+  function startListening() {
+    if (!Listen.supported || session.typing) return;
+    const base = session.answer ? session.answer + ' ' : '';
+    Listen.start(text => {
+      session.answer = (base + text).trim();
+      const ta = $('#said');
+      if (ta && document.activeElement !== ta) { ta.value = session.answer; ta.scrollTop = ta.scrollHeight; }
+    }, () => {
+      session.micBlocked = true; session.typing = true;
+      if (session.phase === 'speak') renderSession();
+    });
+  }
+
+  function wireAnswer() {
+    const ta = $('#said');
+    if (!ta) return;
+    ta.addEventListener('input', () => { session.answer = ta.value; });
+    // Editing pauses the mic so the fix isn't overwritten.
+    ta.addEventListener('focus', () => { if (Listen.on) { Listen.stop(); session.answer = ta.value; refreshAnswerHead(); } });
+    if (session.typing || !Listen.supported) ta.focus();
+  }
+  function refreshAnswerHead() {
+    const box = $('.answer-in');
+    if (!box) return;
+    box.classList.toggle('listening', Listen.on && !session.typing);
+    $('.answer-in-head', box).innerHTML = answerHead();
+  }
+
+  function comfortOf(mid, qid) {
+    const h = Store.history(mid, qid).slice(-5);
+    if (!h.length) return null;
+    const avg = h.reduce((s, x) => s + RATING[x.v].score, 0) / h.length;
+    return avg >= 0.8 ? { cls: 'good', label: 'Comfortable', pct: avg } : avg >= 0.45 ? { cls: 'mid', label: 'Getting comfortable', pct: avg } : { cls: 'low', label: 'Not comfortable yet', pct: avg };
   }
 
   function startTick() {
@@ -684,6 +799,7 @@
     if (Store.state.settings.autoRec && Voice.Rec.supported && !Voice.Rec.active) {
       try { await Voice.Rec.start(); } catch (e) { /* mic declined; answering out loud still works */ }
     }
+    startListening();
     renderSession();
   }
 
@@ -698,20 +814,43 @@
   }
 
   function viewReveal(it) {
-    const q = it.q, mid = session.mid;
+    const q = it.q, mid = session.mid, g = session.graded;
     const notes = Store.getNotes(mid, q.id);
     const hist = Store.history(mid, q.id);
-    const counted = hist.some(h => h.d === Store.today());
     const rec = Store.mod(mid).q[q.id];
     const notesBonus = !(rec && rec.nb);
+    const R = RATING[g.v];
+    const comfort = comfortOf(mid, q.id);
+    const simple = q.s || q.a;
+    const last = session.idx + 1 >= session.items.length;
     app.innerHTML = sessionHeader() + `
+      <section class="card grade-card grade-${g.v}">
+        <div class="grade-top">
+          <div class="grade-badge" aria-hidden="true">${R.emoji}</div>
+          <div class="grade-main">
+            <p class="eyebrow">Graded by Cleared to Pass</p>
+            <h2>${g.skipped ? 'Let\'s learn this one' : R.label}</h2>
+            <p class="muted" style="margin:0">${g.skipped ? 'No problem. Listen to the answer, then look it up in the reference.' : `You covered <b>${g.covered} of ${g.total}</b> key points the examiner wants to hear.`}</p>
+          </div>
+          <div class="grade-pts">${g.pts ? `+${g.pts}<small>pts</small>` : '<small>points already<br>counted today</small>'}</div>
+        </div>
+        <div class="meter" role="img" aria-label="${pct(g.score)}% of key points covered"><span style="--w:${pct(g.score)}%"></span><i style="left:${pct(Grader.MOSTLY)}%"></i><i style="left:${pct(Grader.NAIL)}%"></i></div>
+        ${comfort ? `<div class="comfort ${comfort.cls}"><span>Your comfort with this question</span><b>${comfort.label}</b><span class="hist">${hist.slice(-8).map(h => `<i title="${esc(RATING[h.v].label)}">${RATING[h.v].emoji}</i>`).join('')}</span></div>` : ''}
+      </section>
       <section class="card">
-        <div class="qtopic" style="justify-content:flex-start"><span class="pill new">${esc(q.t)}</span>${q.d === 'hard' ? '<span class="pill hard">Deep dive</span>' : ''}</div>
-        <h2>${esc(q.q)}</h2>
-        <div class="answer-box"><p class="eyebrow" style="color:var(--ok)">Checkride-ready answer</p><p class="answer" style="margin:0">${esc(q.a)}</p></div>
-        <h3>Did you mention…</h3>
-        <ul class="keypoints">${q.k.map(k => `<li><label><input type="checkbox"><span>${esc(k)}</span></label></li>`).join('')}</ul>
-        <p style="margin-top:10px"><span class="ref">📖 ${esc(q.r)}</span></p>
+        <h2 class="q-again">${esc(q.q)}</h2>
+        <div class="simple-box">
+          <div class="row" style="justify-content:space-between;align-items:center;gap:8px">
+            <p class="eyebrow" style="margin:0">The simple answer</p>
+            ${Speak.supported ? '<button class="btn small listen-btn" data-act="say"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span> <span class="lbl">Hear it</span></button>' : ''}
+          </div>
+          <p class="simple">${esc(simple)}</p>
+        </div>
+        <h3>Key points</h3>
+        <ul class="keypoints graded">${q.k.map((k, i) => `<li class="${g.hits[i] ? 'hit' : 'miss'}"><span class="mark" aria-label="${g.hits[i] ? 'You said this' : 'Missed'}">${g.hits[i] ? '✓' : '✗'}</span><span>${esc(k)}</span></li>`).join('')}</ul>
+        ${q.s ? `<details class="full-answer"><summary>Full checkride answer</summary><p class="answer">${esc(q.a)}</p></details>` : ''}
+        ${g.answer ? `<details class="full-answer"><summary>What you said</summary><p class="said">${esc(g.answer)}</p></details>` : ''}
+        <p style="margin-top:12px"><span class="ref">📖 ${esc(q.r)}</span></p>
       </section>
       <section class="card">
         <h3>🎙️ Your recordings</h3>
@@ -719,17 +858,13 @@
       </section>
       <section class="card">
         <h3>✍️ Your answer, in your own words</h3>
-        <p class="faint">Rework the model answer into something that sounds like you. It's saved on this device and shown here next time.${notesBonus ? ` Earn +${BONUS.notes} the first time.` : ''}</p>
+        <p class="faint">Rework the answer into something that sounds like you. It's saved on this device and shown here next time.${notesBonus ? ` Earn +${BONUS.notes} the first time.` : ''}</p>
         <textarea id="notes" placeholder="How do you want to say it on checkride day?">${esc(notes)}</textarea>
         <div class="save-note" id="save-note" aria-live="polite"></div>
       </section>
-      <section class="card">
-        <h3>How did that feel?</h3>
-        <p class="faint">Be honest. Honest ratings are what make your sign-off mean something.${counted ? ' (Points for this question already counted today.)' : ''}</p>
-        <div class="rate">${Object.entries(RATING).map(([k, r]) => `<button data-act="rate" data-v="${k}"><span class="emo" aria-hidden="true">${r.emoji}</span>${r.label}<small>${counted ? 'logged' : `+${r.pts}${session.recorded ? ` +${BONUS.record} 🎙️` : ''}`}</small></button>`).join('')}</div>
-        ${hist.length ? `<p class="faint" style="margin-top:12px">Your history on this question: ${hist.slice(-8).map(h => RATING[h.v].emoji).join(' ')}</p>` : ''}
-      </section>
+      <div class="next-bar"><button class="btn big" data-act="next">${last ? 'Finish the flight' : 'Next question →'}</button></div>
       ${it.scen ? briefDetails(it.scen) : ''}`;
+    if (session.autoSay) { session.autoSay = false; setTimeout(() => ACTIONS.say($('[data-act="say"]')), 250); }
 
     const ta = $('#notes');
     ta.addEventListener('input', () => {
@@ -758,7 +893,7 @@
     const takes = (await Voice.DB.get(qid)).slice().reverse();
     const box2 = $('#takes');
     if (!box2 || !current() || current().q.id !== qid) return;
-    if (!takes.length) { box2.innerHTML = '<span class="faint">No recordings yet. Next time, tap "Record my answer" to hear yourself next to the model answer.</span>'; return; }
+    if (!takes.length) { box2.innerHTML = '<span class="faint">No recordings yet. While you answer, tap "Also save a recording" to hear yourself next to the simple answer.</span>'; return; }
     box2.innerHTML = takes.map((t, i) => {
       const url = URL.createObjectURL(t.blob);
       objectUrls.push(url);
@@ -803,9 +938,9 @@
       needs.forEach(r => { (topics[r.q.t] = topics[r.q.t] || new Set()).add(r.q.r); });
       mockHtml = session.mockPass ? `
         <section class="banner ready"><h2><span class="sign-ready">STAGE CHECK PASSED</span></h2>
-        <p>You rated ${pct(session.mockPct)}% of your Mock Oral answers "Mostly" or better. That's what a confident oral looks like.</p></section>` : `
+        <p>${pct(session.mockPct)}% of your Mock Oral answers were graded "Mostly" or better. That's what a confident oral looks like.</p></section>` : `
         <section class="banner hold"><h2><span class="sign-hold">HOLD SHORT</span> Not ready yet</h2>
-        <p>You rated ${pct(session.mockPct)}% "Mostly" or better, and the standard is ${pct(REQ.mockPass)}%. <strong>That means it's time to go back to your study materials</strong> (and your CFI) on the topics below before trying the Mock Oral again. This is exactly why we practice here first.</p>
+        <p>${pct(session.mockPct)}% of your answers were graded "Mostly" or better, and the standard is ${pct(REQ.mockPass)}%. <strong>That means it's time to go back to your study materials</strong> (and your CFI) on the topics below before trying the Mock Oral again. This is exactly why we practice here first.</p>
         ${Object.keys(topics).length ? `<ul class="study-list">${Object.entries(topics).map(([t, refs]) => `<li><strong>${esc(t)}</strong><br><span class="ref">📖 ${[...refs].map(esc).join(' · ')}</span></li>`).join('')}</ul>` : ''}
         </section>`;
     }
@@ -831,7 +966,7 @@
         <h2>📚 Back to the books</h2>
         ${needs.length ? `<p>These came up "Needs work." Look each one up in the reference before you practice it again. Reading the source is how the answer sticks.</p>
           <ul class="study-list">${needs.map(r => `<li><strong>${esc(r.q.q)}</strong><br><span class="ref">📖 ${esc(r.q.r)}</span></li>`).join('')}</ul>` :
-          '<p>Nothing rated "Needs work" on this flight. Keep it up, and keep rating honestly.</p>'}
+          '<p>Nothing graded "Needs work" on this flight. Keep it up.</p>'}
       </section>
       ${!st.ready ? `<section class="banner hold"><h2><span class="sign-hold">HOLD SHORT</span> ${esc(d.name)}: not ready yet</h2><p>${st.reqs.filter(r => r.ok).length} of ${st.reqs.length} sign-off requirements met. Keep studying the weak spots and practicing. Your sign-off unlocks when every requirement is met.</p></section>` : ''}
       <div class="row" style="margin-bottom:24px">
@@ -840,6 +975,33 @@
         <a class="btn ghost" style="background:var(--card-solid)" href="#/m/${mid}">${esc(d.name)} home</a>
       </div>`;
     if (session.becameReady) { session.becameReady = false; setTimeout(celebrate, 300); }
+  }
+
+  // The site grades every answer: speech (or typing) is checked against the key points.
+  async function gradeAnswer(skipped) {
+    const it = current();
+    if (!it || !it.q || session.phase === 'reveal') return;
+    const ta = $('#said');
+    if (Listen.on) Listen.stop();
+    const answer = ((ta ? ta.value : session.answer) || '').trim();
+    if (!skipped && answer.split(/\s+/).filter(Boolean).length < 3) {
+      toast(Listen.supported && !session.typing ? 'I didn\'t catch an answer yet. Say it out loud, or tap "Type instead".' : 'Type your answer first, or tap "I don\'t know this one."');
+      if (Listen.supported && !session.typing) { startListening(); refreshAnswerHead(); }
+      return;
+    }
+    if (Voice.Rec.active) await stopRecording();
+    const g = skipped ? { hits: it.q.k.map(() => false), covered: 0, total: it.q.k.length, score: 0, v: 'needs', skipped: true } : Grader.grade(it.q, answer);
+    g.answer = skipped ? '' : answer;
+    g.pts = Store.rate(session.mid, it.q.id, g.v, session.recorded);
+    session.earned += g.pts;
+    session.results.push({ q: it.q, v: g.v, scen: it.scen, score: g.score });
+    session.graded = g;
+    session.phase = 'reveal';
+    session.autoSay = Store.state.settings.autoSay !== false && Speak.supported;
+    if (g.v === 'nail') toast(`Nailed it. +${g.pts} points`);
+    window.scrollTo(0, 0);
+    animateIn();
+    renderSession();
   }
 
   // ---------- actions (event delegation)
@@ -860,7 +1022,7 @@
       const on = v.classList.toggle('zoomed');
       b.textContent = on ? '🔍 Fit to screen' : '🔍 Enlarge chart';
     },
-    'drill-next'() { newDrill(); renderDrill(); window.scrollTo(0, 0); setTimeout(fuelCheck, 400); },
+    'drill-next'() { newDrill(); animateIn(); renderDrill(); window.scrollTo(0, 0); setTimeout(fuelCheck, 400); },
     async rec() {
       if (Voice.Rec.active) { await stopRecording(); renderSession(); return; }
       try { await Voice.Rec.start(); renderSession(); }
@@ -869,29 +1031,37 @@
     pause() { session.paused = !session.paused; renderSession(); },
     more() { session.remaining += 15; session.total = Math.max(session.total, session.remaining); drawGauge(); },
     ready() { toSpeak(); },
-    async reveal() {
-      if (Voice.Rec.active) await stopRecording();
-      session.phase = 'reveal';
-      renderSession();
-    },
-    rate(b) {
+    async reveal() { await gradeAnswer(false); },
+    async giveup() { await gradeAnswer(true); },
+    type() { Listen.stop(); session.typing = true; renderSession(); },
+    'use-mic'() { session.typing = false; session.micBlocked = false; startListening(); renderSession(); },
+    'mic-pause'() { Listen.stop(); refreshAnswerHead(); },
+    'mic-on'() { const ta = $('#said'); if (ta) session.answer = ta.value; startListening(); refreshAnswerHead(); },
+    say(b) {
+      if (!b) return;
       const it = current();
-      flushNotes(it.q.id);
-      const v = b.dataset.v;
-      const pts = Store.rate(session.mid, it.q.id, v, session.recorded);
-      session.earned += pts;
-      session.results.push({ q: it.q, v, scen: it.scen });
-      if (v === 'needs') toast(`Added to your study list. Look it up: ${it.q.r}`);
-      else toast(pts ? `+${pts} points` : 'Logged. Points for this one already counted today.');
+      if (!it || !it.q) return;
+      if (b.classList.contains('playing')) { Speak.stop(); b.classList.remove('playing'); $('.lbl', b).textContent = 'Hear it'; return; }
+      document.querySelectorAll('.listen-btn.playing').forEach(x => x.classList.remove('playing'));
+      const ok = Speak.say(it.q.s || it.q.a, () => { b.classList.remove('playing'); const l = $('.lbl', b); if (l) l.textContent = 'Hear it again'; });
+      if (ok) { b.classList.add('playing'); $('.lbl', b).textContent = 'Stop'; }
+    },
+    next() {
+      const it = current();
+      Speak.stop();
+      if (it && it.q) flushNotes(it.q.id);
       session.idx++;
       resetPhase();
       if (current() && fuelDue()) { showFuelStop(Math.round((Date.now() - fuelState.start) / 60e3), () => renderSession()); return; }
+      window.scrollTo(0, 0);
+      animateIn();
       renderSession();
     },
     begin() { session.idx++; resetPhase(); renderSession(); },
     'skip-breathe'() { session.breathe = false; renderSession(); },
     async exit() {
-      if (!confirm('End this flight? Ratings you\'ve already given are saved.')) return;
+      if (!confirm('End this flight? Answers already graded are saved.')) return;
+      Listen.stop(); Speak.stop();
       if (Voice.Rec.active) await Voice.Rec.stop();
       const mid = session.mid;
       session = null;
@@ -903,7 +1073,7 @@
       startSession(mid, kind, { ...opts, breathe: false });
     },
     review(b) {
-      if (b.getAttribute('aria-disabled') === 'true') return toast('Nothing to review. Questions rated "Needs work" land here.');
+      if (b.getAttribute('aria-disabled') === 'true') return toast('Nothing to review. Questions graded "Needs work" land here.');
       startSession(b.dataset.mid, 'review', { breathe: false });
     },
     mock(b) {
@@ -932,7 +1102,7 @@
     },
     'reset-mod'() {
       const mid = $('#reset-mid').value;
-      if (confirm(`Reset all ${CTP.modules[mid].name} progress? Points, ratings, notes, and sign-off for this module will be erased.`)) { Store.resetModule(mid); toast('Module reset.'); }
+      if (confirm(`Reset all ${CTP.modules[mid].name} progress? Points, grades, notes, and sign-off for this module will be erased.`)) { Store.resetModule(mid); toast('Module reset.'); }
     },
     async 'clear-audio'() {
       if (confirm('Delete all voice recordings on this device?')) { await Voice.DB.clear(); toast('Recordings deleted.'); }
