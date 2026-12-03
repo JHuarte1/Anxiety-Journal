@@ -18,12 +18,14 @@ Examiners love to hand you a picture. Each checkride has a **Visual drills** pag
 
 - **VOR:** read a CDI with TO/FROM flags ("which radial?") and match an indication to a position on the chart
 - **Holding entries:** a real-style hold clearance plus your heading; pick direct, teardrop, or parallel, then see it drawn
-- **Approach plate:** a practice ILS/LOC plate (DA, MDA, glideslope intercept, MSA, missed approach)
+- **Approach plates in FAA Terminal Procedures format:** ILS or LOC and RNAV (GPS) plates laid out like the real ones: margin data, the four-row pilot briefing strip, plan view (feathered localizer, IAF/IF/FAF symbols, NoPT routes, hold-in-lieu of procedure turn, missed approach hold, MSA, terrain and obstacles), profile view (under/overlined altitudes, Maltese cross, glideslope intercept, stepdown fixes, VDP, missed approach icons), minimums table (S-ILS/S-LOC or LPV/LNAV-VNAV/LNAV, circling), timing table, and airport sketch. Questions cover DA vs. MDA, HAT vs. HAA, glideslope-out minimums, GPS downgrades, inop-lights notes, remote altimeter notes, ▼T and ▲A NA symbols, MSA sectors, timing, and more
+- **Chart Supplement:** airport entries in the FAA Chart Supplement format and abbreviations (TPA, Rgt tfc, PAPI, declared distances, ‡ tower hours, pilot-controlled lighting, VOR "to fld" bearings)
+- **HSI:** read a horizontal situation indicator and pick which airplane is you
 - **Sectional chart:** airspace symbols, Class B/C/D floors and ceilings, airport data blocks, obstacles and MEFs
 - **Airport signs, hold-short markings, and light gun signals**
 - **Instrument failures:** a full six-pack to diagnose (blocked pitot or static, vacuum, electrical, unusual attitudes)
 
-Plates, holds, and instrument failures ask you to **say your answer out loud first**, then check yourself. Charts and plates are drawn practice versions, not real FAA charts.
+Plates, holds, and instrument failures ask you to **say your answer out loud first**, then check yourself. Plates and Chart Supplement entries follow the FAA's layouts so students practice on the format they'll actually use, but the airports are fictional and every chart is marked **not for navigation**. Practice with current FAA charts from your CFI too.
 
 ### Points, Hold Short, and the sign-off
 | Earn points | |
@@ -82,7 +84,8 @@ css/styles.css      dawn / night-flight themes
 js/core.js          module registry
 js/storage.js       progress, points, readiness rules
 js/recorder.js      voice recording (device-only)
-js/drills.js        visual drill generators (VOR, holds, charts, signs, plates, six-pack)
+js/drills.js        visual drill generators (VOR, holds, charts, signs, six-pack)
+js/plates.js        FAA-format approach plates, Chart Supplement entries, HSI
 js/app.js           views and practice sessions
 data/*.js           question banks + scenarios
 ```

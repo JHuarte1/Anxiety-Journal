@@ -307,7 +307,7 @@
 
   // ---------- visual drills
   let drill = null;
-  const OUT_LOUD = new Set(['plate', 'sixpack', 'holding']);
+  const OUT_LOUD = new Set(['plate', 'rnav-plate', 'sixpack', 'holding']);
 
   function viewDrills(mid) {
     const d = CTP.modules[mid], ds = Store.drillStats(mid);
@@ -850,6 +850,11 @@
       drill.pts += pts;
       if (ok && drill.streak > 0 && drill.streak % 5 === 0) celebrate();
       renderDrill();
+    },
+    zoom(b) {
+      const v = b.closest('.drill-visual');
+      const on = v.classList.toggle('zoomed');
+      b.textContent = on ? '🔍 Fit to screen' : '🔍 Enlarge chart';
     },
     'drill-next'() { newDrill(); renderDrill(); window.scrollTo(0, 0); },
     async rec() {
