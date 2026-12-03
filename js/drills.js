@@ -33,6 +33,9 @@
   const IC = { bezel: '#2b303a', face: '#0e1117', white: '#f3f4f6', dim: '#9aa3b2', yellow: '#f5c542', sky: '#3f82d6', ground: '#8b5a2b', red: '#e53935', green: '#43a047' };
   const CH = { paper: '#f6f1e3', blue: '#1f5fae', magenta: '#a3247f', ink: '#1d2433', water: '#cfe3f2' };
 
+  // Sectional-style chart background (terrain tint, water, roads, lat/long ticks) from sectional.js
+  const chartBg = (w, h) => (window.Drills && window.Drills._sectional) ? window.Drills._sectional.baseMap({ w, h }).svg : `<rect width="${w}" height="${h}" fill="${CH.paper}"/>`;
+
   // ---------- shared instrument parts
   function compassCard(cx, cy, r, heading, color = IC.white) {
     let s = '';
@@ -65,8 +68,8 @@
     for (let k = 1; k <= 5; k++) dots += `<circle cx="${cx + 12 * k}" cy="${cy}" r="3.2" fill="${IC.white}"/><circle cx="${cx - 12 * k}" cy="${cy}" r="3.2" fill="${IC.white}"/>`;
     const nx = cx + ind.dev * 6;
     let flag = '';
-    if (ind.flag === 'TO') flag = `<path d="M${cx + 44},${cy - 18} l10,-16 l10,16 z" fill="${IC.white}"/><text x="${cx + 54}" y="${cy - 26}" fill="${IC.face}" font-size="8" font-weight="700" text-anchor="middle">TO</text><text x="${cx + 54}" y="${cy - 40}" fill="${IC.white}" font-size="11" font-weight="700" text-anchor="middle" font-family="B612 Mono, monospace">TO</text>`;
-    if (ind.flag === 'FROM') flag = `<path d="M${cx + 44},${cy + 18} l10,16 l10,-16 z" fill="${IC.white}"/><text x="${cx + 54}" y="${cy + 50}" fill="${IC.white}" font-size="11" font-weight="700" text-anchor="middle" font-family="B612 Mono, monospace">FROM</text>`;
+    if (ind.flag === 'TO') flag = `<path d="M${cx + 34},${cy - 14} l10,-16 l10,16 z" fill="${IC.white}"/><text x="${cx + 44}" y="${cy - 36}" fill="${IC.white}" font-size="10" font-weight="700" text-anchor="middle" font-family="B612 Mono, monospace">TO</text>`;
+    if (ind.flag === 'FROM') flag = `<path d="M${cx + 34},${cy + 14} l10,16 l10,-16 z" fill="${IC.white}"/><text x="${cx + 44}" y="${cy + 42}" fill="${IC.white}" font-size="10" font-weight="700" text-anchor="middle" font-family="B612 Mono, monospace">FROM</text>`;
     if (ind.flag === 'OFF') flag = `<rect x="${cx + 36}" y="${cy - 30}" width="36" height="18" fill="${IC.red}"/><text x="${cx + 54}" y="${cy - 17}" fill="#fff" font-size="11" font-weight="700" text-anchor="middle">OFF</text>`;
     return `<svg viewBox="0 0 240 250" class="drill-svg inst" role="img" aria-label="Course deviation indicator: course ${p3(obs)}, ${ind.flag} flag, needle ${ind.dev === 0 ? 'centered' : ind.dev < 0 ? 'left' : 'right'}">
       ${bezel(cx, cy, 112)}
@@ -108,7 +111,7 @@
     uid++;
     return `<svg viewBox="0 0 260 260" class="drill-svg chart" role="img" aria-label="Chart of VOR station and positions">
       <defs><marker id="arr${uid - 1}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${CH.magenta}"/></marker></defs>
-      <rect width="260" height="260" fill="${CH.paper}"/>
+      ${chartBg(260, 260)}
       <path d="M244,14 l6,16 l-6,-4 l-6,4 z" fill="${CH.ink}"/><text x="244" y="44" font-size="10" text-anchor="middle" fill="${CH.ink}" font-weight="700">N</text>
       <circle cx="${cx}" cy="${cy}" r="42" fill="none" stroke="${CH.blue}" stroke-width="1.2"/>${rose}
       ${course}${rad1}
@@ -189,7 +192,7 @@
       if (show === 'Parallel') { const t = add(A, side, -w * 0.7); extra += `<line x1="${F[0]}" y1="${F[1]}" x2="${f1(t[0])}" y2="${f1(t[1])}" stroke="#e07b00" stroke-width="3" stroke-dasharray="7 5"/>`; }
     }
     return `<svg viewBox="0 0 300 300" class="drill-svg chart" role="img" aria-label="Holding pattern diagram">
-      <rect width="300" height="300" fill="${CH.paper}"/>
+      ${chartBg(300, 300)}
       <path d="M284,12 l6,16 l-6,-4 l-6,4 z" fill="${CH.ink}"/><text x="284" y="42" font-size="10" text-anchor="middle" fill="${CH.ink}" font-weight="700">N</text>
       <line x1="${F[0]}" y1="${F[1]}" x2="${f1(radEnd[0])}" y2="${f1(radEnd[1])}" stroke="${CH.blue}" stroke-width="1.5" stroke-dasharray="3 3"/>
       <text x="${f1(radEnd[0])}" y="${f1(radEnd[1]) + (radEnd[1] < F[1] ? -4 : 12)}" font-size="11" text-anchor="middle" fill="${CH.blue}" font-weight="700">R-${p3(R0)}</text>
@@ -332,10 +335,24 @@
   }
 
   // ---------- Airport signs & markings
+  // Airfield signs as they look on the field: a lit panel in a dark housing on frangible legs, at the taxiway edge.
   function signSvg(parts, w = 220, h = 70) {
-    return `<svg viewBox="0 0 ${w} ${h + 20}" class="drill-svg sign" role="img" aria-label="Airport sign"><rect width="${w}" height="${h + 20}" fill="#3a3f47"/><rect x="0" y="${h}" width="${w}" height="20" fill="#2a2e34"/>${parts}</svg>`;
+    const W2 = w + 40, H2 = h + 70;
+    // fit the housing to the sign faces
+    const faces = [...parts.matchAll(/<rect x="(\d+)" y="8" width="(\d+)"/g)].map(m => [Number(m[1]), Number(m[1]) + Number(m[2])]);
+    const fx0 = faces.length ? Math.min(...faces.map(f => f[0])) : 0, fx1 = faces.length ? Math.max(...faces.map(f => f[1])) : w;
+    const hx = 20 + fx0 - 5, hw = fx1 - fx0 + 10;
+    return `<svg viewBox="0 0 ${W2} ${H2}" class="drill-svg sign" role="img" aria-label="Airport sign">
+      <defs><linearGradient id="sky${++uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9cc3e6"/><stop offset="1" stop-color="#dbe9f3"/></linearGradient></defs>
+      <rect width="${W2}" height="${H2}" fill="url(#sky${uid})"/>
+      <rect y="${h + 30}" width="${W2}" height="${H2 - h - 30}" fill="#6f9a4a"/><rect y="${h + 52}" width="${W2}" height="${H2 - h - 52}" fill="#55595f"/>
+      <rect x="${hx + hw * 0.2}" y="${h + 10}" width="5" height="30" fill="#b8bcc2"/><rect x="${hx + hw * 0.8 - 5}" y="${h + 10}" width="5" height="30" fill="#b8bcc2"/>
+      <ellipse cx="${hx + hw / 2}" cy="${h + 41}" rx="${hw / 2 + 6}" ry="4" fill="#000" opacity=".18"/>
+      <rect x="${hx}" y="9" width="${hw}" height="${h - 3}" rx="3" fill="#2b2e33"/>
+      <g transform="translate(20 6)">${parts}</g>
+    </svg>`;
   }
-  const panel = (x, w, bg, fg, txt, border) => `<rect x="${x}" y="8" width="${w}" height="54" fill="${bg}" ${border ? `stroke="${border}" stroke-width="3"` : ''}/><text x="${x + w / 2}" y="46" font-size="30" font-weight="800" text-anchor="middle" fill="${fg}" font-family="Arial, Helvetica, sans-serif">${txt}</text>`;
+  const panel = (x, w, bg, fg, txt, border) => `<rect x="${x}" y="8" width="${w}" height="54" fill="${bg}"/>${border ? `<rect x="${x + 4}" y="12" width="${w - 8}" height="46" fill="none" stroke="${border}" stroke-width="3"/>` : ''}<text x="${x + w / 2}" y="46" font-size="30" font-weight="700" text-anchor="middle" fill="${fg}" font-family="'Helvetica Neue', Arial, Helvetica, sans-serif" letter-spacing="1">${txt}</text>`;
 
   function genSign() {
     const rwy = R(1, 18), rwy2 = rwy + 18;
@@ -362,10 +379,25 @@
 
   function genMarking() {
     const solidNear = Math.random() < 0.5;
-    const line = (y, solid) => solid ? `<rect x="40" y="${y}" width="240" height="7" fill="#f5c542"/>` : [0, 1, 2, 3, 4, 5].map(i => `<rect x="${40 + i * 42}" y="${y}" width="26" height="7" fill="#f5c542"/>`).join('');
-    const ys = [70, 84, 104, 118];
+    const TX = 120, TW = 80; // taxiway
+    const line = (y, solid) => solid ? `<rect x="${TX}" y="${y}" width="${TW}" height="4" fill="#f2c230"/>` : [0, 1, 2, 3].map(i => `<rect x="${TX + 2 + i * 20}" y="${y}" width="12" height="4" fill="#f2c230"/>`).join('');
+    const ys = [100, 108, 118, 126];
     const lines = solidNear ? [line(ys[0], false), line(ys[1], false), line(ys[2], true), line(ys[3], true)] : [line(ys[0], true), line(ys[1], true), line(ys[2], false), line(ys[3], false)];
-    const svg = `<svg viewBox="0 0 320 220" class="drill-svg" role="img" aria-label="Taxiway pavement markings"><rect width="320" height="220" fill="#5b6068"/><rect x="0" y="0" width="320" height="52" fill="#3c4047"/><text x="160" y="32" font-size="13" fill="#fff" text-anchor="middle" font-weight="700">RUNWAY</text><rect x="40" y="52" width="240" height="168" fill="#6e737b"/><rect x="157" y="140" width="6" height="80" fill="#f5c542"/>${lines.join('')}${planeTop(160, 190, 1.2, '#fff')}<text x="160" y="214" font-size="10" fill="#fff" text-anchor="middle">You (taxiing toward the runway)</text></svg>`;
+    let rwyDash = '';
+    for (let x = 4; x < 320; x += 40) rwyDash += `<rect x="${x}" y="47" width="22" height="3" fill="#fff"/>`;
+    const svg = `<svg viewBox="0 0 320 230" class="drill-svg" role="img" aria-label="Runway holding position markings seen from above">
+      <rect width="320" height="230" fill="#6f9a4a"/>
+      <rect x="0" y="14" width="320" height="72" fill="#4c5056"/><rect x="0" y="18" width="320" height="2" fill="#fff"/><rect x="0" y="80" width="320" height="2" fill="#fff"/>${rwyDash}
+      <text x="312" y="40" font-size="10" fill="#fff" font-weight="700" font-family="Arial, sans-serif" opacity=".85" text-anchor="end">RUNWAY 16-34</text>
+      <path d="M${TX - 30},86 Q${TX},88 ${TX},116 L${TX},230 L${TX + TW},230 L${TX + TW},116 Q${TX + TW},88 ${TX + TW + 30},86 Z" fill="#55595f"/>
+      <rect x="${TX - 2}" y="112" width="2" height="118" fill="#f2c230"/><rect x="${TX - 6}" y="112" width="2" height="118" fill="#f2c230"/>
+      <rect x="${TX + TW}" y="112" width="2" height="118" fill="#f2c230"/><rect x="${TX + TW + 4}" y="112" width="2" height="118" fill="#f2c230"/>
+      <rect x="${TX + TW / 2 - 1.5}" y="86" width="3" height="144" fill="#f2c230"/>
+      ${lines.join('')}
+      <rect x="${TX + TW + 12}" y="136" width="42" height="18" fill="#2b2e33"/><rect x="${TX + TW + 14}" y="138" width="38" height="14" fill="#c62828"/><text x="${TX + TW + 33}" y="149" font-size="10" fill="#fff" text-anchor="middle" font-weight="700" font-family="Arial, sans-serif">16-34</text>
+      ${planeTop(TX + TW / 2, 196, 1.15, '#fff')}
+      <rect x="6" y="204" width="98" height="20" rx="4" fill="#000" opacity=".45"/><text x="55" y="218" font-size="10" fill="#fff" text-anchor="middle" font-weight="700" font-family="Arial, sans-serif">You, taxiing north ↑</text>
+    </svg>`;
     const correct = solidNear ? 'Hold short: stop before these lines until cleared onto or across the runway' : 'You\'re on the runway side: you\'re exiting and these lines aren\'t a stop for you';
     return {
       visual: svg,
@@ -387,9 +419,25 @@
     const color = sig.includes('green') ? '#43e05a' : sig.includes('red') ? '#ff3b30' : '#ffffff';
     const anim = sig.startsWith('flashing') ? `<animate attributeName="opacity" values="1;1;0.08;0.08" dur="1s" repeatCount="indefinite"/>` : sig === 'alternating' ? `<animate attributeName="fill" values="#ff3b30;#43e05a" dur="1.2s" calcMode="discrete" repeatCount="indefinite"/>` : '';
     const label = sig.replace('-', ' ');
-    const svg = `<svg viewBox="0 0 320 200" class="drill-svg" role="img" aria-label="Light gun signal: ${label}"><rect width="320" height="200" fill="#0f1a2e"/><rect y="150" width="320" height="50" fill="#1d2b1d"/><rect x="60" y="80" width="40" height="70" fill="#3b4252"/><rect x="50" y="60" width="60" height="26" fill="#56607a"/><rect x="56" y="64" width="48" height="14" fill="#9fc3ff" opacity=".5"/>
-      <circle cx="210" cy="80" r="34" fill="${sig === 'alternating' ? '#ff3b30' : color}">${anim}</circle><path d="M110,72 L176,64 L176,96 L110,78 Z" fill="${sig === 'alternating' ? '#ff3b30' : color}" opacity=".25">${anim}</path>
-      <text x="160" y="185" font-size="12" fill="#fff" text-anchor="middle" font-weight="700">${where === 'air' ? 'You are in the air' : 'You are on the ground'} · signal: ${label}</text></svg>`;
+    const c0 = sig === 'alternating' ? '#ff3b30' : color;
+    const gid = 'lg' + (++uid);
+    const svg = `<svg viewBox="0 0 320 210" class="drill-svg" role="img" aria-label="Light gun signal: ${label}">
+      <defs>
+        <linearGradient id="${gid}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1428"/><stop offset=".7" stop-color="#22355c"/><stop offset="1" stop-color="#3d4e72"/></linearGradient>
+        <linearGradient id="${gid}b" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${c0}" stop-opacity=".9">${anim.replace('opacity', 'stop-opacity').replace('fill', 'stop-color')}</stop><stop offset="1" stop-color="${c0}" stop-opacity="0"/></linearGradient>
+        <filter id="${gid}g" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="5"/></filter>
+      </defs>
+      <rect width="320" height="210" fill="url(#${gid}s)"/>
+      ${[[30, 20], [90, 40], [150, 14], [280, 30], [240, 55], [200, 22]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".9" fill="#fff" opacity=".7"/>`).join('')}
+      <rect y="168" width="320" height="42" fill="#1b2619"/><rect y="176" width="320" height="10" fill="#2f3338"/>
+      <path d="M58,168 L64,92 L88,92 L94,168 Z" fill="#3a4150"/><rect x="66" y="110" width="20" height="3" fill="#59627a"/><rect x="66" y="130" width="20" height="3" fill="#59627a"/>
+      <path d="M48,92 L104,92 L98,70 L54,70 Z" fill="#9fc3ff" opacity=".55"/><path d="M48,92 L104,92 L98,70 L54,70 Z" fill="none" stroke="#2b3140" stroke-width="2"/>
+      <rect x="50" y="62" width="52" height="9" fill="#2b3140"/><line x1="76" y1="62" x2="76" y2="46" stroke="#2b3140" stroke-width="2"/><circle cx="76" cy="45" r="2" fill="#ff3b30"/>
+      <path d="M100,80 L${where === 'air' ? '235,52 L235,96' : '238,162 L216,176'} Z" fill="url(#${gid}b)" opacity=".5"/>
+      <circle cx="100" cy="80" r="7" fill="${c0}" filter="url(#${gid}g)">${anim}</circle><circle cx="100" cy="80" r="3.5" fill="#fff">${anim.includes('opacity') ? anim : ''}</circle>
+      ${where === 'air' ? `<g transform="translate(248 72) rotate(-100)">${planeTop(0, 0, 1.1, '#e8eef8')}</g>` : `<g transform="translate(236 170) rotate(-90)">${planeTop(0, 0, 0.9, '#e8eef8')}</g>`}
+      <rect x="0" y="190" width="320" height="20" fill="#000" opacity=".35"/>
+      <text x="160" y="204" font-size="11" fill="#fff" text-anchor="middle" font-weight="700" font-family="Arial, sans-serif">${where === 'air' ? 'You are in the air' : 'You are on the ground'} · signal: ${label}</text></svg>`;
     const correct = LIGHTS[where][sig];
     const { choices, answer } = choiceSet(correct, Object.values(LIGHTS[where]).concat(Object.values(LIGHTS[where === 'air' ? 'ground' : 'air'])));
     return { visual: svg, prompt: `The tower shines a ${label} light at you. What does it mean?`, choices, answer, explain: `${where === 'air' ? 'In the air' : 'On the ground'}, ${label} means: ${correct}. Acknowledge in the air by rocking your wings (day) or flashing your landing or nav lights (night); on the ground, move your ailerons or rudder (day) or flash your lights (night).` };

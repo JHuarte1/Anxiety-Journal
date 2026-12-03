@@ -10,7 +10,7 @@
     mastery: 0.75,       // master 75% of the bank
     masteryDays: 2,      // "Nailed it" on this many different days = mastered
     mockSize: 25,        // questions in the Mock Oral (plus one scenario)
-    mockPass: 0.8,       // 80% rated "Mostly" or better
+    mockPass: 0.8,       // 80% graded "Mostly" or better
     mockUnlock: 0.75,    // Mock Oral unlocks at 75% of the point goal
     refresherDays: 14,
     drillEach: 3,        // get every visual drill type right at least 3 times
