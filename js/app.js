@@ -1,0 +1,880 @@
+// Clear to Pass: views, practice sessions, and navigation.
+(function () {
+  'use strict';
+
+  const app = document.getElementById('app');
+  const { RATING, REQ, BONUS } = Store;
+  const $ = (s, el = document) => el.querySelector(s);
+  const PLANE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>';
+
+  const ENCOURAGE = [
+    'You\'ve done the work. Now just say it.',
+    'Examiners want you to pass.',
+    'Slow is smooth, and smooth is fast.',
+    '"Let me look that up" is a great answer.',
+    'Answer what was asked, then stop talking.',
+    'Breathe. You know more than you think.',
+    'Think like the pilot in command.',
+    'Every answer out loud makes the real one easier.',
+    'Confidence comes from repetition, and you\'re repeating.',
+    'It\'s a conversation, not an interrogation.',
+    'Safety first, then the regulation. That\'s how examiners think.',
+    'Nerves mean you care. Use them.'
+  ];
+
+  const TIPS = [
+    'If you don\'t know, say so and show where you\'d find it. That\'s good judgment, not a failure.',
+    'Answer the question, then pause. Over-answering opens doors you don\'t need to open.',
+    'Tie answers back to safety and risk management whenever you can.',
+    'Bring tabbed references (FAR/AIM, POH, Chart Supplement) and know where things are.',
+    'It\'s okay to ask the examiner to repeat or rephrase a question.',
+    'Correct yourself if you misspeak. Examiners respect that.'
+  ];
+
+  let session = null;
+  let tick = null;
+  let objectUrls = [];
+  let notesTimer = null;
+
+  // ---------- helpers
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function shuffle(a) {
+    a = a.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  const fmt = n => Number(n || 0).toLocaleString();
+  const pct = x => Math.round(x * 100);
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  function fmtDate(ds) {
+    if (!ds) return '';
+    const [y, m, d] = ds.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+  }
+
+  function toast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => t.classList.remove('show'), 3200);
+  }
+
+  function celebrate() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const fly = document.createElement('div');
+    fly.className = 'flyby';
+    fly.innerHTML = PLANE;
+    document.body.appendChild(fly);
+    const colors = ['#f2c14e', '#ffffff', '#8fb4ff', '#ffd98f'];
+    for (let i = 0; i < 40; i++) {
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = Math.random() * 100 + 'vw';
+      c.style.background = pick(colors);
+      c.style.animationDuration = 2.5 + Math.random() * 2.5 + 's';
+      c.style.animationDelay = Math.random() * 0.8 + 's';
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 6000);
+    }
+    setTimeout(() => fly.remove(), 3500);
+  }
+
+  function applyTheme() {
+    const t = Store.state.settings.theme;
+    if (t === 'night') document.documentElement.dataset.theme = 'dark';
+    else if (t === 'day') document.documentElement.dataset.theme = 'light';
+    else delete document.documentElement.dataset.theme;
+  }
+
+  function stopTick() { if (tick) { clearInterval(tick); tick = null; } }
+  function revokeUrls() { objectUrls.forEach(u => URL.revokeObjectURL(u)); objectUrls = []; }
+
+  // ---------- routing
+  function route() {
+    stopTick();
+    revokeUrls();
+    const parts = location.hash.replace(/^#\/?/, '').split('/');
+    if (parts[0] !== 'session' && session && !session.done) abandonSession();
+    window.scrollTo(0, 0);
+    if (parts[0] === 'm' && CTP.modules[parts[1]]) {
+      const mid = parts[1];
+      if (parts[2] === 'practice') return viewSetup(mid);
+      if (parts[2] === 'scenarios') return viewScenarios(mid);
+      if (parts[2] === 'signoff') return viewSignoff(mid);
+      return viewModule(mid);
+    }
+    if (parts[0] === 'session') return session ? renderSession() : (location.hash = '#/');
+    if (parts[0] === 'settings') return viewSettings();
+    return viewHome();
+  }
+
+  function abandonSession() {
+    if (Voice.Rec.active) Voice.Rec.stop();
+    session = null;
+  }
+
+  // ---------- home
+  function moduleCard(id) {
+    const st = Store.status(id), d = st.def;
+    return `<article class="card mcard">
+      <div class="mcard-head">
+        <div class="mcard-icon" aria-hidden="true">${d.icon}</div>
+        <div><h3>${esc(d.name)}</h3><div class="code">${d.code}</div></div>
+      </div>
+      <p class="blurb">${esc(d.blurb)}</p>
+      <div class="faint">${d.questions.length} questions · ${d.scenarios.length} scenarios</div>
+      <div>${st.ready ? '<span class="flag ready">Ready for checkride</span>' : '<span class="flag hold">Hold short: not ready yet</span>'}</div>
+      <div class="fuel"><span class="fuel-label">READY</span><div class="bar"><span style="width:${pct(st.readiness)}%"></span></div><span>${pct(st.readiness)}%</span></div>
+      <div class="mini-reqs" aria-label="${st.reqs.filter(r => r.ok).length} of ${st.reqs.length} sign-off requirements met">${st.reqs.map(r => `<span class="${r.ok ? 'done' : ''}" title="${esc(r.label)}"></span>`).join('')}</div>
+      <div class="faint">${st.rank.badge} ${esc(st.rank.name)} · ${fmt(st.m.points)} / ${fmt(d.goal)} pts</div>
+      <a class="btn" href="#/m/${id}">Open ${esc(d.name)}</a>
+    </article>`;
+  }
+
+  function viewHome() {
+    const S = Store.state;
+    const h = new Date().getHours();
+    const greet = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+    const streak = S.streak.last && Store.daysSince(S.streak.last) <= 1 ? S.streak.count : 0;
+    app.innerHTML = `
+      <section class="hero">
+        <p class="eyebrow">${greet}, ${esc(S.profile.name || 'Captain')}</p>
+        <h1>You've done the work.<br><span>Now practice saying it.</span></h1>
+        <p class="lede">Pick your checkride. You'll get an examiner-style question and a short timer to think, and then it's your turn to answer out loud. Compare with a checkride-ready answer, refine it in your own words, and walk into your oral feeling calm and prepared.</p>
+        <div class="chips">
+          <span class="chip">🔥 ${streak}-day streak</span>
+          <span class="chip">⭐ ${fmt(Store.totalPoints())} total points</span>
+        </div>
+      </section>
+      <section class="grid modules">${CTP.order.map(moduleCard).join('')}</section>
+      <section class="card">
+        <p class="eyebrow">How it works</p>
+        <h2>One question at a time, out loud</h2>
+        <div class="how-steps">
+          <div><b>1</b>Read the examiner's question.</div>
+          <div><b>2</b>Think it through while the timer runs.</div>
+          <div><b>3</b>Answer out loud, and record yourself if you like.</div>
+          <div><b>4</b>Compare, refine your answer, and rate yourself honestly.</div>
+        </div>
+        <p class="faint" style="margin-top:12px">Earn points, master each topic, fly every checkride scenario, and pass a Mock Oral to unlock your <strong>Ready for Checkride</strong> sign-off.</p>
+      </section>
+      <section class="banner hold">
+        <h2><span class="sign-hold">HOLD SHORT</span> means back to the books</h2>
+        <p>Clear to Pass helps you <strong>say</strong> what you already know. It doesn't replace studying. If a module shows <strong>Hold Short</strong>, you aren't checkride ready yet. Go back to your study materials, ground school, and your CFI first, then come back here to practice.</p>
+      </section>`;
+  }
+
+  // ---------- module dashboard
+  function studyListHtml(st) {
+    const weak = st.topicStats.filter(t => t.weak);
+    const uncovered = st.topicStats.filter(t => t.cov < REQ.coverage).map(t => t.t);
+    if (!st.practiced) return '<p><strong>Where to start:</strong> fly a 10-question practice flight to see where you stand. Anything you rate "Needs work" will show up here with the reference to study.</p>';
+    let html = '';
+    if (weak.length) {
+      html += '<p><strong>Study these before practicing them again:</strong></p><ul class="study-list">' +
+        weak.map(t => `<li><strong>${esc(t.t)}</strong>${t.needs ? `: ${t.needs} question${t.needs > 1 ? 's' : ''} rated "Needs work"` : ': scores are low'}${t.refs.length ? `<br><span class="ref">📖 ${t.refs.map(esc).join(' · ')}</span>` : ''}</li>`).join('') + '</ul>';
+    }
+    if (uncovered.length) html += `<p class="faint" style="margin-top:10px">Not practiced enough yet: ${uncovered.map(esc).join(', ')}.</p>`;
+    return html;
+  }
+
+  function viewModule(mid) {
+    const st = Store.status(mid), d = st.def, m = st.m;
+    const review = Store.reviewDeck(mid).length;
+    const banner = st.ready ? `
+      <section class="banner ready">
+        <h2><span class="sign-ready">CLEARED</span> Ready for checkride</h2>
+        <p>You met every requirement. You've practiced saying it out loud, mastered the material, flown every scenario, and passed the Mock Oral. Walk in confident.</p>
+        <a class="btn gold" href="#/m/${mid}/signoff">View your sign-off</a>
+      </section>
+      ${st.refresher ? `<section class="banner note"><h2>⏱️ Quick refresher recommended</h2><p>It's been ${Store.daysSince(m.last)} days since you practiced. Your sign-off stands, but a quick 10-question warm-up before your ride will keep it fresh.</p><button class="btn" data-act="warmup" data-mid="${mid}">10-question warm-up</button></section>` : ''}` : `
+      <section class="banner hold">
+        <h2><span class="sign-hold">HOLD SHORT</span> Not checkride ready yet</h2>
+        <p>${m.points === 0 ? 'You\'re just getting started, and that\'s fine.' : 'You\'re making progress.'} Being honest about readiness is what makes the sign-off mean something. <strong>If questions keep coming up "Needs work," go back to your study materials and your CFI first</strong>, then come back to practice saying it.</p>
+        ${studyListHtml(st)}
+      </section>`;
+
+    app.innerHTML = `
+      <a class="back" href="#/">← All checkrides</a>
+      <div class="page-title">
+        <p class="eyebrow" style="color:#ffd98f">${d.code} · ${st.rank.badge} ${esc(st.rank.name)}</p>
+        <h1>${d.icon} ${esc(d.name)}</h1>
+        <p>${esc(d.blurb)}</p>
+      </div>
+      ${banner}
+      <div class="actions">
+        <a class="tile" href="#/m/${mid}/practice"><span class="t-icon">✈️</span><strong>Practice</strong><small>Shuffled questions with a think timer</small></a>
+        <a class="tile" href="#/m/${mid}/scenarios"><span class="t-icon">🗺️</span><strong>Checkride scenarios</strong><small>${st.scenDone} of ${d.scenarios.length} complete</small></a>
+        <button class="tile" data-act="review" data-mid="${mid}" ${review ? '' : 'aria-disabled="true"'}><span class="t-icon">🔁</span><strong>Review pattern</strong><small>${review ? `${review} question${review > 1 ? 's' : ''} rated "Needs work"` : 'Nothing to review right now'}</small></button>
+        <button class="tile" data-act="mock" data-mid="${mid}" ${st.mockUnlocked ? '' : 'aria-disabled="true"'}><span class="t-icon">📋</span><strong>Mock Oral</strong><small>${st.mockUnlocked ? `${REQ.mockSize} questions + 1 scenario, no topic filter` : `🔒 Unlocks at ${fmt(Math.round(d.goal * REQ.mockUnlock))} points`}</small></button>
+      </div>
+      <section class="card">
+        <div class="row"><h2 style="margin:0">Sign-off requirements</h2><span class="spacer"></span><span class="faint">${st.reqs.filter(r => r.ok).length} of ${st.reqs.length} complete</span></div>
+        <div class="fuel" style="margin:12px 0 18px"><span class="fuel-label">READINESS</span><div class="bar"><span style="width:${pct(st.readiness)}%"></span></div><span>${pct(st.readiness)}%</span></div>
+        <ul class="req-list">${st.reqs.map(r => `
+          <li class="req ${r.ok ? 'done' : ''}"><span class="tick">${r.ok ? '✓' : ''}</span>
+            <div><div class="req-title">${esc(r.label)}</div><div class="req-detail">${esc(r.detail)}</div><div class="bar ${r.ok ? 'ok' : ''}"><span style="width:${pct(r.pct)}%"></span></div></div>
+          </li>`).join('')}</ul>
+      </section>
+      <section class="card">
+        <h2>Topics</h2>
+        <table class="topic-table">
+          <thead><tr><th>Topic</th><th>Practiced</th><th class="hide-sm">Confidence</th><th>Status</th></tr></thead>
+          <tbody>${st.topicStats.map(t => `
+            <tr><td>${esc(t.t)}</td><td>${t.practiced}/${t.total}</td>
+            <td class="hide-sm"><div class="bar"><span style="width:${t.score === null ? 0 : pct(t.score)}%"></span></div></td>
+            <td>${t.weak ? '<span class="pill study">Study first</span>' : t.cov >= REQ.coverage ? '<span class="pill good">Solid</span>' : '<span class="pill new">In progress</span>'}</td></tr>`).join('')}</tbody>
+        </table>
+      </section>
+      <section class="card">
+        <h2>How points work</h2>
+        <p class="faint">Rating points count once per question per day, so steady practice beats cramming.</p>
+        <div class="how-steps">
+          <div><b>😌 +${RATING.nail.pts}</b>Nailed it</div>
+          <div><b>🙂 +${RATING.mostly.pts}</b>Mostly</div>
+          <div><b>😬 +${RATING.needs.pts}</b>Needs work (practice still counts)</div>
+          <div><b>🎙️ +${BONUS.record}</b>Record your answer</div>
+          <div><b>✍️ +${BONUS.notes}</b>Write it in your own words</div>
+          <div><b>🗺️ +${BONUS.scenarioFirst}</b>Complete a scenario</div>
+          <div><b>🛫 +${BONUS.session}</b>Finish a flight of 5+ questions</div>
+          <div><b>📅 +${BONUS.dailyPractice}</b>Practice on a new day</div>
+        </div>
+      </section>`;
+  }
+
+  // ---------- practice setup
+  function viewSetup(mid) {
+    const d = CTP.modules[mid], S = Store.state;
+    const topics = [...new Set(d.questions.map(q => q.t))];
+    const counts = [5, 10, 15, 20, 25];
+    app.innerHTML = `
+      <a class="back" href="#/m/${mid}">← ${esc(d.name)}</a>
+      <div class="page-title"><p class="eyebrow" style="color:#ffd98f">Preflight</p><h1>Set up your practice flight</h1></div>
+      <form class="card" id="setup">
+        <fieldset><legend>How many questions?</legend><div class="seg">
+          ${counts.map(c => `<label><input type="radio" name="count" value="${c}" ${String(S.settings.count) === String(c) ? 'checked' : ''}>${c}</label>`).join('')}
+          <label><input type="radio" name="count" value="all" ${S.settings.count === 'all' ? 'checked' : ''}>All ${d.questions.length}</label>
+        </div></fieldset>
+        <fieldset><legend>Think time before you answer</legend><div class="seg">
+          ${[10, 20, 30, 60].map(t => `<label><input type="radio" name="think" value="${t}" ${Number(S.settings.think) === t ? 'checked' : ''}>${t}s</label>`).join('')}
+        </div></fieldset>
+        <fieldset><legend>Topics</legend>
+          <div class="row" style="margin-bottom:10px"><button type="button" class="btn small ghost" data-act="topics" data-on="1">Select all</button><button type="button" class="btn small ghost" data-act="topics" data-on="0">Clear</button></div>
+          <div class="seg">${topics.map(t => `<label><input type="checkbox" name="topic" value="${esc(t)}" checked>${esc(t)}</label>`).join('')}</div>
+        </fieldset>
+        <fieldset><label class="switch"><input type="checkbox" name="breathe" ${S.settings.breathe ? 'checked' : ''}> Start with a 30-second breathing exercise</label></fieldset>
+        <p class="tip">💡 ${esc(pick(TIPS))}</p>
+        <p class="faint">Questions are shuffled every time, with standard and deep-dive questions mixed together just like a real oral.</p>
+        <button class="btn big block" type="submit">Shuffle &amp; Depart ✈</button>
+      </form>`;
+    $('#setup').addEventListener('submit', e => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const chosen = f.getAll('topic');
+      if (!chosen.length) return toast('Pick at least one topic.');
+      S.settings.count = f.get('count') === 'all' ? 'all' : Number(f.get('count'));
+      S.settings.think = Number(f.get('think'));
+      S.settings.breathe = !!f.get('breathe');
+      Store.save();
+      startSession(mid, 'practice', { count: S.settings.count, think: S.settings.think, topics: chosen, breathe: S.settings.breathe });
+    });
+  }
+
+  // ---------- scenarios list
+  function viewScenarios(mid) {
+    const d = CTP.modules[mid], m = Store.mod(mid);
+    app.innerHTML = `
+      <a class="back" href="#/m/${mid}">← ${esc(d.name)}</a>
+      <div class="page-title"><p class="eyebrow" style="color:#ffd98f">${d.code} · Checkride scenarios</p><h1>Fly a realistic oral</h1>
+        <p>Real orals are often built around one flight. You'll get an examiner briefing, then a chain of questions where things change as you go.</p></div>
+      <div class="grid grid-2">${d.scenarios.map(s => `
+        <article class="card scen-card">
+          <div class="row"><span class="pill ${s.difficulty === 'Deep dive' ? 'hard' : 'new'}">${esc(s.difficulty)}</span>${m.scen[s.id] ? `<span class="pill good">✓ Flown ${m.scen[s.id]}×</span>` : ''}</div>
+          <h3>${esc(s.title)}</h3>
+          <p class="muted" style="font-size:.95rem">${esc(s.brief)}</p>
+          <p class="faint">${esc(s.route)} · ${s.steps.length} questions</p>
+          <div class="row"><button class="btn" data-act="scenario" data-mid="${mid}" data-sid="${s.id}">${m.scen[s.id] ? 'Fly it again' : 'Start scenario'}</button></div>
+        </article>`).join('')}</div>`;
+  }
+
+  // ---------- sign-off certificate
+  function viewSignoff(mid) {
+    const st = Store.status(mid), d = st.def, S = Store.state;
+    if (!st.ready) {
+      app.innerHTML = `
+        <a class="back" href="#/m/${mid}">← ${esc(d.name)}</a>
+        <section class="banner hold">
+          <h2><span class="sign-hold">HOLD SHORT</span> Sign-off not available yet</h2>
+          <p>You haven't met every requirement for the ${esc(d.name)} sign-off. That isn't a failure. It means there's more studying and practice to do. <strong>Go back to your study materials and your CFI</strong> on the items below, then keep practicing here.</p>
+          <ul class="study-list">${st.reqs.filter(r => !r.ok).map(r => `<li><strong>${esc(r.label)}</strong>: ${esc(r.detail)}</li>`).join('')}</ul>
+          ${studyListHtml(st)}
+        </section>`;
+      return;
+    }
+    const name = S.profile.name || 'Pilot';
+    const hours = (st.m.ms / 3600e3).toFixed(1);
+    app.innerHTML = `
+      <a class="back no-print" href="#/m/${mid}">← ${esc(d.name)}</a>
+      <div class="cert">
+        <div class="wings" aria-hidden="true">🪽 ✈️ 🪽</div>
+        <p class="eyebrow" style="color:#b0821f">Clear to Pass · Confidence Sign-off</p>
+        <h1>${esc(d.name)} Oral Readiness</h1>
+        <p>This recognizes that</p>
+        <div class="name">${esc(name)}</div>
+        <p>has practiced the ${esc(d.name)} oral exam out loud, mastered ${st.mastered} of ${d.questions.length} questions,<br>flown all ${d.scenarios.length} checkride scenarios, and passed a full Mock Oral.<br><strong>The knowledge is there, along with the confidence to share it.</strong></p>
+        <div class="cert-stats"><span>POINTS ${fmt(st.m.points)}</span><span>MOCK ORAL ${pct(st.bestMock)}%</span><span>PRACTICE ${hours} HRS</span><span>${esc(fmtDate(st.m.readyOn || Store.today()))}</span></div>
+        <div class="cleared">Cleared for the oral</div>
+        <div class="sig"><div>${esc(name)}, Pilot</div><div>Clear to Pass</div></div>
+        <p class="disclaimer">This is a personal confidence milestone, not an FAA endorsement. Your practical test endorsement under 14 CFR 61.39 comes from your authorized instructor.</p>
+      </div>
+      <div class="row no-print"><button class="btn gold" data-act="print">Print or save as PDF</button>${S.profile.name ? '' : '<a class="btn ghost" href="#/settings">Add your name</a>'}</div>`;
+  }
+
+  // ---------- settings
+  function viewSettings() {
+    const S = Store.state;
+    app.innerHTML = `
+      <a class="back" href="#/">← Home</a>
+      <div class="page-title"><h1>Settings</h1></div>
+      <section class="card">
+        <h2>Your name</h2>
+        <p class="faint">Used for greetings and on your sign-off certificate. Stored only on this device.</p>
+        <div class="row"><input type="text" id="name" maxlength="40" value="${esc(S.profile.name)}" placeholder="Your name" style="flex:1;min-width:180px"><button class="btn" data-act="save-name">Save</button></div>
+      </section>
+      <section class="card">
+        <h2>Appearance & practice</h2>
+        <fieldset><legend>Theme</legend><div class="seg">
+          ${[['auto', 'Match device'], ['day', '☀️ Dawn'], ['night', '🌙 Night flight']].map(([v, l]) => `<label><input type="radio" name="theme" value="${v}" ${S.settings.theme === v ? 'checked' : ''}>${l}</label>`).join('')}
+        </div></fieldset>
+        <label class="switch"><input type="checkbox" id="autorec" ${S.settings.autoRec ? 'checked' : ''}> Start recording automatically when the think timer ends</label>
+      </section>
+      <section class="card">
+        <h2>💾 Back up your progress</h2>
+        <p>Your name, points, ratings, notes, and sign-offs save automatically in this browser. Clearing browser data or switching devices will lose them, so download a backup now and then. Restore it on any device.</p>
+        <div class="row"><button class="btn" data-act="export">Download backup</button><label class="btn ghost" tabindex="0">Restore from backup<input type="file" id="import" accept=".json,application/json" hidden></label></div>
+        <p class="faint" style="margin-top:10px">Voice recordings stay on this device and aren't included in backups.</p>
+      </section>
+      <section class="card">
+        <h2>Start over</h2>
+        <div class="row">
+          <select id="reset-mid" style="max-width:260px">${CTP.order.map(id => `<option value="${id}">${esc(CTP.modules[id].name)}</option>`).join('')}</select>
+          <button class="btn ghost" data-act="reset-mod">Reset this module</button>
+        </div>
+        <div class="row" style="margin-top:12px"><button class="btn ghost" data-act="clear-audio">Delete all voice recordings</button><button class="btn ghost" data-act="reset-all">Erase everything</button></div>
+      </section>
+      <section class="card">
+        <h2>About Clear to Pass</h2>
+        <p>Clear to Pass is a confidence tool for practicing oral exam answers out loud. It doesn't replace your study materials, ground school, or your instructor. Answers are written from the FARs, AIM, and FAA handbooks, but regulations change, so verify against current official sources. The sign-off is a personal milestone, not an FAA endorsement.</p>
+      </section>`;
+    document.querySelectorAll('input[name="theme"]').forEach(r => r.addEventListener('change', () => { S.settings.theme = r.value; Store.save(); applyTheme(); }));
+    $('#autorec').addEventListener('change', e => { S.settings.autoRec = e.target.checked; Store.save(); });
+    $('#import').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try { Store.importData(reader.result); applyTheme(); toast('Progress restored. Welcome back!'); viewSettings(); }
+        catch (err) { toast(err.message || 'That file couldn\'t be restored.'); }
+      };
+      reader.readAsText(file);
+    });
+  }
+
+  // ---------- welcome
+  function maybeWelcome() {
+    const S = Store.state;
+    if (S.profile.name || S.profile.welcomed) return;
+    const back = document.createElement('div');
+    back.className = 'modal-back';
+    back.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="w-title">
+      <p class="eyebrow">Welcome aboard</p>
+      <h2 id="w-title">What should we call you?</h2>
+      <p class="muted">Your name appears in greetings and on your checkride sign-off. Your progress saves automatically on this device.</p>
+      <input type="text" id="w-name" maxlength="40" placeholder="Your name" autocomplete="given-name">
+      <div class="row" style="margin-top:14px"><button class="btn" id="w-go">Let's fly</button><button class="linkbtn" id="w-skip">Skip for now</button></div>
+    </div>`;
+    document.body.appendChild(back);
+    const input = $('#w-name', back);
+    input.focus();
+    const close = save => {
+      if (save) S.profile.name = input.value.trim();
+      S.profile.welcomed = true;
+      Store.save();
+      back.remove();
+      route();
+    };
+    $('#w-go', back).onclick = () => close(true);
+    $('#w-skip', back).onclick = () => close(false);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') close(true); });
+  }
+
+  // ---------- sessions
+  function scenarioItems(s) {
+    return [{ type: 'brief', s }].concat(s.steps.map((st, i) => ({ type: 'q', scen: s.id, q: { ...st, id: s.id + '-' + (i + 1), t: 'Scenario: ' + s.title } })));
+  }
+
+  function startSession(mid, kind, opts = {}) {
+    const d = CTP.modules[mid];
+    let items = [];
+    let sid = opts.sid || null;
+    if (kind === 'practice') {
+      const pool = d.questions.filter(q => !opts.topics || opts.topics.includes(q.t));
+      const n = opts.count === 'all' ? pool.length : Math.min(Number(opts.count) || 10, pool.length);
+      items = shuffle(pool).slice(0, n).map(q => ({ type: 'q', q }));
+    } else if (kind === 'review') {
+      items = shuffle(Store.reviewDeck(mid)).map(q => ({ type: 'q', q }));
+    } else if (kind === 'scenario') {
+      const s = d.scenarios.find(x => x.id === sid);
+      if (s) items = scenarioItems(s);
+    } else if (kind === 'mock') {
+      const s = pick(d.scenarios);
+      sid = s.id;
+      items = shuffle(d.questions).slice(0, REQ.mockSize).map(q => ({ type: 'q', q })).concat(scenarioItems(s));
+    }
+    if (!items.length) return toast('Nothing to practice here yet.');
+    session = {
+      mid, kind, items, sid, opts,
+      idx: 0, think: Number(opts.think) || Number(Store.state.settings.think) || 20,
+      results: [], earned: 0, start: Date.now(), done: false,
+      breathe: !!opts.breathe, wasReady: Store.status(mid).ready
+    };
+    session.earned += Store.touch(mid);
+    resetPhase();
+    if (location.hash !== '#/session') history.pushState(null, '', '#/session');
+    window.scrollTo(0, 0);
+    renderSession();
+  }
+
+  function resetPhase() {
+    session.phase = 'think';
+    session.remaining = session.think;
+    session.total = session.think;
+    session.paused = false;
+    session.take = null;
+    session.recorded = false;
+    session.encourage = pick(ENCOURAGE);
+  }
+
+  const current = () => session && session.items[session.idx];
+
+  function renderSession() {
+    stopTick();
+    revokeUrls();
+    if (!session) { location.hash = '#/'; return; }
+    if (session.breathe) return viewBreathing();
+    const it = current();
+    if (!it) return viewDebrief();
+    if (it.type === 'brief') return viewBrief(it.s);
+    if (session.phase === 'reveal') return viewReveal(it);
+    return viewQuestion(it);
+  }
+
+  function sessionHeader(landed) {
+    const d = CTP.modules[session.mid];
+    const total = session.items.filter(i => i.type === 'q').length;
+    const qNum = Math.max(1, session.items.slice(0, session.idx + 1).filter(i => i.type === 'q').length);
+    const p = total ? session.results.length / total : 0;
+    const label = { practice: 'PRACTICE', review: 'REVIEW', scenario: 'SCENARIO', mock: 'MOCK ORAL' }[session.kind];
+    return `<div class="strip"><b>${d.code}-${label}</b><span>${landed ? 'LANDED' : `Q ${Math.min(qNum, total)}/${total}`}</span><span>+${session.earned} PTS</span><span class="spacer"></span>${landed ? '' : '<button class="btn small ghost" data-act="exit">Exit</button>'}</div>
+      <div class="route" aria-hidden="true"><span class="route-code from">${d.code}</span><span class="route-line"></span><span class="route-done" style="width:calc((100% - 68px) * ${p})"></span><span class="route-plane" style="left:calc(34px + (100% - 68px) * ${p})">${PLANE}</span><span class="route-code to">PASS</span></div>`;
+  }
+
+  function briefDetails(sid) {
+    const s = CTP.modules[session.mid].scenarios.find(x => x.id === sid);
+    if (!s) return '';
+    return `<details class="card"><summary><strong>Scenario briefing:</strong> ${esc(s.title)}</summary>
+      <p style="margin-top:10px">${esc(s.brief)}</p>
+      <div class="brief-grid"><div class="brief-item"><b>Aircraft</b>${esc(s.aircraft)}</div><div class="brief-item"><b>Route</b>${esc(s.route)}</div><div class="brief-item"><b>On board</b>${esc(s.people)}</div></div>
+      <div class="wx">${s.wx.map(esc).join('\n')}</div></details>`;
+  }
+
+  function viewBreathing() {
+    const steps = ['Breathe in', 'Hold', 'Breathe out', 'Hold'];
+    app.innerHTML = `
+      <section class="card breathe">
+        <p class="eyebrow">Before takeoff checklist: Pilot</p>
+        <h1>Let's settle in</h1>
+        <p class="muted">Box breathing: in for 4, hold for 4, out for 4, hold for 4. Follow the dot around the box.</p>
+        <div class="box-wrap" aria-hidden="true"><span class="box-dot"></span></div>
+        <div class="breath-word" id="bw" aria-live="polite">Breathe in</div>
+        <p class="faint" id="bc">Cycle 1 of 2</p>
+        <button class="btn ghost" data-act="skip-breathe">I'm ready</button>
+      </section>`;
+    let n = 0;
+    tick = setInterval(() => {
+      n++;
+      if (n >= 8) { session.breathe = false; renderSession(); return; }
+      $('#bw').textContent = steps[n % 4];
+      $('#bc').textContent = `Cycle ${Math.floor(n / 4) + 1} of 2`;
+    }, 4000);
+  }
+
+  function viewBrief(s) {
+    app.innerHTML = sessionHeader() + `
+      <section class="card">
+        <p class="eyebrow">Examiner briefing</p>
+        <div class="row"><h1 style="margin:0">${esc(s.title)}</h1><span class="pill ${s.difficulty === 'Deep dive' ? 'hard' : 'new'}">${esc(s.difficulty)}</span></div>
+        <p style="margin-top:12px;font-size:1.05rem">${esc(s.brief)}</p>
+        <div class="brief-grid">
+          <div class="brief-item"><b>Aircraft</b>${esc(s.aircraft)}</div>
+          <div class="brief-item"><b>Route</b>${esc(s.route)}</div>
+          <div class="brief-item"><b>On board</b>${esc(s.people)}</div>
+        </div>
+        <p class="eyebrow">Weather &amp; notes</p>
+        <div class="wx">${s.wx.map(esc).join('\n')}</div>
+        <p class="tip">The examiner will walk you through this flight with ${s.steps.length} questions. Things will change as you go. Think like the pilot in command.</p>
+        <button class="btn big" data-act="begin">Begin the oral</button>
+      </section>`;
+  }
+
+  function gaugeSvg() {
+    let ticks = '';
+    for (let i = 0; i < 60; i++) {
+      const major = i % 5 === 0;
+      const a = (i / 60) * Math.PI * 2;
+      const r1 = major ? 86 : 90, r2 = 96;
+      ticks += `<line class="tick ${major ? 'major' : ''}" x1="${100 + r1 * Math.sin(a)}" y1="${100 - r1 * Math.cos(a)}" x2="${100 + r2 * Math.sin(a)}" y2="${100 - r2 * Math.cos(a)}"/>`;
+    }
+    const C = 2 * Math.PI * 74;
+    return `<svg class="gauge" viewBox="0 0 200 200" role="img" aria-label="Think timer">
+      <circle class="face" cx="100" cy="100" r="98"/>
+      ${ticks}
+      <circle class="track" cx="100" cy="100" r="74"/>
+      <circle class="arc" id="g-arc" cx="100" cy="100" r="74" stroke-dasharray="${C}" stroke-dashoffset="0" transform="rotate(-90 100 100)"/>
+      <text class="lbl" x="100" y="68">THINK</text>
+      <line class="needle" id="g-needle" x1="100" y1="100" x2="100" y2="40"/>
+      <circle class="hub" cx="100" cy="100" r="6"/>
+      <text class="num" id="g-num" x="100" y="148">${Math.ceil(session.remaining)}</text>
+    </svg>`;
+  }
+
+  function drawGauge() {
+    const arc = $('#g-arc'), needle = $('#g-needle'), num = $('#g-num');
+    if (!arc) return;
+    const C = 2 * Math.PI * 74;
+    const frac = session.total ? session.remaining / session.total : 0;
+    arc.setAttribute('stroke-dashoffset', String(C * (1 - frac)));
+    needle.style.transform = `rotate(${360 * (1 - frac)}deg)`;
+    num.textContent = Math.ceil(session.remaining);
+  }
+
+  function viewQuestion(it) {
+    const q = it.q;
+    const think = session.phase === 'think';
+    const recBtn = Voice.Rec.supported
+      ? `<button class="btn rec-btn ${Voice.Rec.active ? 'recording' : ''}" data-act="rec">${Voice.Rec.active ? '<span class="rec-dot"></span> Stop recording' : '🎙️ Record my answer'}</button>`
+      : '<span class="faint">Recording isn\'t available in this browser. Answering out loud works just as well.</span>';
+    app.innerHTML = sessionHeader() + `
+      <section class="card qcard">
+        <div class="qtopic"><span class="pill new">${esc(q.t)}</span>${q.d === 'hard' ? '<span class="pill hard">Deep dive</span>' : ''}</div>
+        <p class="examiner">The examiner asks:</p>
+        <h1 class="qtext">${esc(q.q)}</h1>
+        ${think ? `
+          <div class="gauge-wrap">${gaugeSvg()}</div>
+          <p class="encourage">${esc(session.encourage)}</p>
+          <div class="row" style="justify-content:center;margin-top:14px">
+            <button class="btn ghost small" data-act="pause">${session.paused ? 'Resume' : 'Pause'}</button>
+            <button class="btn ghost small" data-act="more">+15 seconds</button>
+            <button class="btn" data-act="ready">I'm ready to answer</button>
+          </div>` : `
+          <div class="speak">
+            <h2>Your turn. Answer out loud.</h2>
+            <p class="muted">Speak as if the examiner is across the table. Slow is smooth, and smooth is fast.</p>
+            <div class="row" style="justify-content:center;margin:16px 0 6px">${recBtn}</div>
+            <p class="faint" aria-live="polite">${Voice.Rec.active ? 'Recording… tap stop when you finish.' : session.recorded ? 'Recorded ✓ You\'ll hear it next to the model answer.' : ''}</p>
+            <button class="btn big" data-act="reveal">I've answered. Show the best answer</button>
+          </div>`}
+      </section>
+      ${it.scen ? briefDetails(it.scen) : ''}`;
+    if (think) startTick();
+  }
+
+  function startTick() {
+    stopTick();
+    let last = performance.now();
+    drawGauge();
+    tick = setInterval(() => {
+      const now = performance.now();
+      const dt = (now - last) / 1000;
+      last = now;
+      if (session.paused) return;
+      session.remaining = Math.max(0, session.remaining - dt);
+      drawGauge();
+      if (session.remaining <= 0) toSpeak();
+    }, 100);
+  }
+
+  async function toSpeak() {
+    stopTick();
+    session.phase = 'speak';
+    if (Store.state.settings.autoRec && Voice.Rec.supported && !Voice.Rec.active) {
+      try { await Voice.Rec.start(); } catch (e) { /* mic declined; answering out loud still works */ }
+    }
+    renderSession();
+  }
+
+  async function stopRecording() {
+    const it = current();
+    const blob = await Voice.Rec.stop();
+    if (blob && it) {
+      session.take = blob;
+      session.recorded = true;
+      await Voice.DB.add(it.q.id, blob);
+    }
+  }
+
+  function viewReveal(it) {
+    const q = it.q, mid = session.mid;
+    const notes = Store.getNotes(mid, q.id);
+    const hist = Store.history(mid, q.id);
+    const counted = hist.some(h => h.d === Store.today());
+    const rec = Store.mod(mid).q[q.id];
+    const notesBonus = !(rec && rec.nb);
+    app.innerHTML = sessionHeader() + `
+      <section class="card">
+        <div class="qtopic" style="justify-content:flex-start"><span class="pill new">${esc(q.t)}</span>${q.d === 'hard' ? '<span class="pill hard">Deep dive</span>' : ''}</div>
+        <h2>${esc(q.q)}</h2>
+        <div class="answer-box"><p class="eyebrow" style="color:var(--ok)">Checkride-ready answer</p><p class="answer" style="margin:0">${esc(q.a)}</p></div>
+        <h3>Did you mention…</h3>
+        <ul class="keypoints">${q.k.map(k => `<li><label><input type="checkbox"><span>${esc(k)}</span></label></li>`).join('')}</ul>
+        <p style="margin-top:10px"><span class="ref">📖 ${esc(q.r)}</span></p>
+      </section>
+      <section class="card">
+        <h3>🎙️ Your recordings</h3>
+        <div id="takes" class="takes"><span class="faint">Loading…</span></div>
+      </section>
+      <section class="card">
+        <h3>✍️ Your answer, in your own words</h3>
+        <p class="faint">Rework the model answer into something that sounds like you. It's saved on this device and shown here next time.${notesBonus ? ` Earn +${BONUS.notes} the first time.` : ''}</p>
+        <textarea id="notes" placeholder="How do you want to say it on checkride day?">${esc(notes)}</textarea>
+        <div class="save-note" id="save-note" aria-live="polite"></div>
+      </section>
+      <section class="card">
+        <h3>How did that feel?</h3>
+        <p class="faint">Be honest. Honest ratings are what make your sign-off mean something.${counted ? ' (Points for this question already counted today.)' : ''}</p>
+        <div class="rate">${Object.entries(RATING).map(([k, r]) => `<button data-act="rate" data-v="${k}"><span class="emo" aria-hidden="true">${r.emoji}</span>${r.label}<small>${counted ? 'logged' : `+${r.pts}${session.recorded ? ` +${BONUS.record} 🎙️` : ''}`}</small></button>`).join('')}</div>
+        ${hist.length ? `<p class="faint" style="margin-top:12px">Your history on this question: ${hist.slice(-8).map(h => RATING[h.v].emoji).join(' ')}</p>` : ''}
+      </section>
+      ${it.scen ? briefDetails(it.scen) : ''}`;
+
+    const ta = $('#notes');
+    ta.addEventListener('input', () => {
+      clearTimeout(notesTimer);
+      $('#save-note').textContent = '';
+      notesTimer = setTimeout(() => flushNotes(q.id), 700);
+    });
+    loadTakes(q.id);
+  }
+
+  function flushNotes(qid) {
+    clearTimeout(notesTimer);
+    const ta = $('#notes');
+    if (!ta || !session) return;
+    if (ta.value === Store.getNotes(session.mid, qid)) return;
+    const pts = Store.saveNotes(session.mid, qid, ta.value);
+    const note = $('#save-note');
+    if (note) note.textContent = 'Saved ✓';
+    if (pts) { session.earned += pts; toast(`+${pts} for putting it in your own words`); }
+  }
+
+  async function loadTakes(qid) {
+    const box = $('#takes');
+    if (!box) return;
+    if (!Voice.Rec.supported) { box.innerHTML = '<span class="faint">Recording isn\'t available in this browser.</span>'; return; }
+    const takes = (await Voice.DB.get(qid)).slice().reverse();
+    const box2 = $('#takes');
+    if (!box2 || !current() || current().q.id !== qid) return;
+    if (!takes.length) { box2.innerHTML = '<span class="faint">No recordings yet. Next time, tap "Record my answer" to hear yourself next to the model answer.</span>'; return; }
+    box2.innerHTML = takes.map((t, i) => {
+      const url = URL.createObjectURL(t.blob);
+      objectUrls.push(url);
+      const label = i === 0 && session.recorded ? 'This answer' : new Date(t.ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      return `<div class="take"><span class="pill ${i === 0 && session.recorded ? 'good' : 'new'}">${esc(label)}</span><audio controls preload="metadata" src="${url}"></audio></div>`;
+    }).join('') + (takes.length > 1 ? '<p class="faint">Listen to an older take, then this one. Hear the difference?</p>' : '');
+  }
+
+  // ---------- debrief
+  function finalize() {
+    session.done = true;
+    const mid = session.mid, n = session.results.length, ms = Date.now() - session.start;
+    if (session.kind === 'scenario') {
+      session.earned += Store.completeScenario(mid, session.sid);
+      Store.finishSession(mid, 0, ms);
+    } else {
+      if (session.kind === 'mock') {
+        const good = session.results.filter(r => r.v !== 'needs').length;
+        session.mockPct = n ? good / n : 0;
+        session.mockPass = session.mockPct >= REQ.mockPass;
+        Store.recordMock(mid, session.mockPct, session.mockPass);
+        session.earned += Store.completeScenario(mid, session.sid);
+      }
+      session.earned += Store.finishSession(mid, n, ms);
+    }
+    const st = Store.status(mid);
+    session.becameReady = st.ready && !session.wasReady;
+    if (st.ready) Store.markReady(mid);
+  }
+
+  function viewDebrief() {
+    if (!session.done) finalize();
+    const mid = session.mid, d = CTP.modules[mid], st = Store.status(mid);
+    const res = session.results, n = res.length;
+    const count = v => res.filter(r => r.v === v).length;
+    const needs = res.filter(r => r.v === 'needs');
+    const scen = session.sid ? d.scenarios.find(s => s.id === session.sid) : null;
+
+    let mockHtml = '';
+    if (session.kind === 'mock') {
+      const topics = {};
+      needs.forEach(r => { (topics[r.q.t] = topics[r.q.t] || new Set()).add(r.q.r); });
+      mockHtml = session.mockPass ? `
+        <section class="banner ready"><h2><span class="sign-ready">STAGE CHECK PASSED</span></h2>
+        <p>You rated ${pct(session.mockPct)}% of your Mock Oral answers "Mostly" or better. That's what a confident oral looks like.</p></section>` : `
+        <section class="banner hold"><h2><span class="sign-hold">HOLD SHORT</span> Not ready yet</h2>
+        <p>You rated ${pct(session.mockPct)}% "Mostly" or better, and the standard is ${pct(REQ.mockPass)}%. <strong>That means it's time to go back to your study materials</strong> (and your CFI) on the topics below before trying the Mock Oral again. This is exactly why we practice here first.</p>
+        ${Object.keys(topics).length ? `<ul class="study-list">${Object.entries(topics).map(([t, refs]) => `<li><strong>${esc(t)}</strong><br><span class="ref">📖 ${[...refs].map(esc).join(' · ')}</span></li>`).join('')}</ul>` : ''}
+        </section>`;
+    }
+
+    const title = session.kind === 'mock' ? 'Mock Oral complete' : session.kind === 'scenario' ? `Scenario complete: ${scen ? scen.title : ''}` : 'Nice flying';
+    app.innerHTML = sessionHeader(true) + `
+      ${session.becameReady ? `<section class="banner ready"><h2><span class="sign-ready">CLEARED</span> You're ready for your ${esc(d.name)} checkride!</h2><p>Every requirement is met. You did the work, and you've proven you can say it. Go get it.</p><a class="btn gold" href="#/m/${mid}/signoff">See your sign-off</a></section>` : ''}
+      <section class="card">
+        <p class="eyebrow">Debrief</p>
+        <h1>${esc(title)}</h1>
+        <p class="muted" style="font-size:1.05rem">${n} question${n === 1 ? '' : 's'} answered out loud. That's ${n} fewer surprise${n === 1 ? '' : 's'} on checkride day.</p>
+        <div class="stats">
+          <div class="stat"><div class="v">${count('nail')}</div><div class="l">😌 Nailed it</div></div>
+          <div class="stat"><div class="v">${count('mostly')}</div><div class="l">🙂 Mostly</div></div>
+          <div class="stat"><div class="v">${count('needs')}</div><div class="l">😬 Needs work</div></div>
+          <div class="stat"><div class="v">+${fmt(session.earned)}</div><div class="l">Points this flight</div></div>
+          <div class="stat"><div class="v">${pct(st.readiness)}%</div><div class="l">${st.rank.badge} Readiness</div></div>
+        </div>
+      </section>
+      ${mockHtml}
+      ${scen && session.kind === 'scenario' ? `<section class="card"><h2>What the examiner was looking for</h2><ul class="study-list">${scen.debrief.map(p => `<li>${esc(p)}</li>`).join('')}</ul></section>` : ''}
+      <section class="card">
+        <h2>📚 Back to the books</h2>
+        ${needs.length ? `<p>These came up "Needs work." Look each one up in the reference before you practice it again. Reading the source is how the answer sticks.</p>
+          <ul class="study-list">${needs.map(r => `<li><strong>${esc(r.q.q)}</strong><br><span class="ref">📖 ${esc(r.q.r)}</span></li>`).join('')}</ul>` :
+          '<p>Nothing rated "Needs work" on this flight. Keep it up, and keep rating honestly.</p>'}
+      </section>
+      ${!st.ready ? `<section class="banner hold"><h2><span class="sign-hold">HOLD SHORT</span> ${esc(d.name)}: not ready yet</h2><p>${st.reqs.filter(r => r.ok).length} of ${st.reqs.length} sign-off requirements met. Keep studying the weak spots and practicing. Your sign-off unlocks when every requirement is met.</p></section>` : ''}
+      <div class="row" style="margin-bottom:24px">
+        ${session.kind !== 'mock' ? `<button class="btn" data-act="again">${session.kind === 'scenario' ? 'Fly it again' : 'Another flight'}</button>` : ''}
+        ${Store.reviewDeck(mid).length ? `<button class="btn ghost" data-act="review" data-mid="${mid}" style="background:var(--card-solid)">Review pattern (${Store.reviewDeck(mid).length})</button>` : ''}
+        <a class="btn ghost" style="background:var(--card-solid)" href="#/m/${mid}">${esc(d.name)} home</a>
+      </div>`;
+    if (session.becameReady) { session.becameReady = false; setTimeout(celebrate, 300); }
+  }
+
+  // ---------- actions (event delegation)
+  const ACTIONS = {
+    async rec() {
+      if (Voice.Rec.active) { await stopRecording(); renderSession(); return; }
+      try { await Voice.Rec.start(); renderSession(); }
+      catch (e) { toast('Microphone isn\'t available. Answering out loud works just as well.'); }
+    },
+    pause() { session.paused = !session.paused; renderSession(); },
+    more() { session.remaining += 15; session.total = Math.max(session.total, session.remaining); drawGauge(); },
+    ready() { toSpeak(); },
+    async reveal() {
+      if (Voice.Rec.active) await stopRecording();
+      session.phase = 'reveal';
+      renderSession();
+    },
+    rate(b) {
+      const it = current();
+      flushNotes(it.q.id);
+      const v = b.dataset.v;
+      const pts = Store.rate(session.mid, it.q.id, v, session.recorded);
+      session.earned += pts;
+      session.results.push({ q: it.q, v, scen: it.scen });
+      if (v === 'needs') toast(`Added to your study list. Look it up: ${it.q.r}`);
+      else toast(pts ? `+${pts} points` : 'Logged. Points for this one already counted today.');
+      session.idx++;
+      resetPhase();
+      renderSession();
+    },
+    begin() { session.idx++; resetPhase(); renderSession(); },
+    'skip-breathe'() { session.breathe = false; renderSession(); },
+    async exit() {
+      if (!confirm('End this flight? Ratings you\'ve already given are saved.')) return;
+      if (Voice.Rec.active) await Voice.Rec.stop();
+      const mid = session.mid;
+      session = null;
+      location.hash = '#/m/' + mid;
+    },
+    again() {
+      const { mid, kind, opts } = session;
+      session = null;
+      startSession(mid, kind, { ...opts, breathe: false });
+    },
+    review(b) {
+      if (b.getAttribute('aria-disabled') === 'true') return toast('Nothing to review. Questions rated "Needs work" land here.');
+      startSession(b.dataset.mid, 'review', { breathe: false });
+    },
+    mock(b) {
+      const mid = b.dataset.mid;
+      if (b.getAttribute('aria-disabled') === 'true') return toast(`The Mock Oral unlocks at ${fmt(Math.round(CTP.modules[mid].goal * REQ.mockUnlock))} points. Keep practicing!`);
+      startSession(mid, 'mock', { breathe: Store.state.settings.breathe });
+    },
+    warmup(b) { startSession(b.dataset.mid, 'practice', { count: 10, breathe: true }); },
+    scenario(b) { startSession(b.dataset.mid, 'scenario', { sid: b.dataset.sid, breathe: false }); },
+    topics(b) { document.querySelectorAll('input[name="topic"]').forEach(c => { c.checked = b.dataset.on === '1'; }); },
+    print() { window.print(); },
+    'save-name'() {
+      Store.state.profile.name = $('#name').value.trim();
+      Store.state.profile.welcomed = true;
+      Store.save();
+      toast(Store.storageOk ? 'Name saved.' : 'This browser isn\'t allowing saves right now.');
+    },
+    export() {
+      const blob = new Blob([Store.exportData()], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `clear-to-pass-backup-${Store.today()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    },
+    'reset-mod'() {
+      const mid = $('#reset-mid').value;
+      if (confirm(`Reset all ${CTP.modules[mid].name} progress? Points, ratings, notes, and sign-off for this module will be erased.`)) { Store.resetModule(mid); toast('Module reset.'); }
+    },
+    async 'clear-audio'() {
+      if (confirm('Delete all voice recordings on this device?')) { await Voice.DB.clear(); toast('Recordings deleted.'); }
+    },
+    'reset-all'() {
+      if (confirm('Erase everything, including your name, progress, and notes? Consider downloading a backup first.')) { Store.resetAll(); applyTheme(); location.hash = '#/'; route(); maybeWelcome(); }
+    }
+  };
+
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (!b || !ACTIONS[b.dataset.act]) return;
+    e.preventDefault();
+    ACTIONS[b.dataset.act](b, e);
+  });
+
+  // Keyboard: the space bar moves the think timer along when not typing.
+  document.addEventListener('keydown', e => {
+    if (!session || location.hash !== '#/session') return;
+    if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement.tagName)) return;
+    if (e.key === ' ' && session.phase === 'think' && current() && current().type === 'q') { e.preventDefault(); toSpeak(); }
+  });
+
+  window.addEventListener('hashchange', route);
+  window.addEventListener('beforeunload', e => {
+    if (session && !session.done && session.results.length) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  applyTheme();
+  route();
+  maybeWelcome();
+  if (!Store.storageOk) toast('Heads up: this browser isn\'t allowing saves, so progress may not stick.');
+  Store.save();
+})();

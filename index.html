@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clear to Pass</title>
+  <meta name="description" content="Practice your checkride oral out loud. Calm, confident prep for Private, Instrument, Commercial, and CFI pilots.">
+  <meta name="theme-color" content="#1f3a68">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='12' fill='%231f3a68'/%3E%3Cpath fill='%23f2c14e' transform='rotate(45 12 12) translate(2.4 2.4) scale(.8)' d='M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="sky" aria-hidden="true">
+    <span class="cloud c1"></span><span class="cloud c2"></span><span class="cloud c3"></span><span class="cloud c4"></span>
+  </div>
+
+  <header class="topbar">
+    <a class="brand" href="#/" aria-label="Clear to Pass home">
+      <span class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg></span>
+      <span class="brand-name">Clear to Pass</span>
+    </a>
+    <nav class="topnav" aria-label="Main">
+      <a href="#/">Checkrides</a>
+      <a href="#/settings">Settings</a>
+    </nav>
+  </header>
+
+  <main id="app" tabindex="-1">
+    <noscript><div class="card">Clear to Pass needs JavaScript turned on.</div></noscript>
+  </main>
+
+  <footer>
+    Clear to Pass is a confidence tool, not a substitute for studying or your instructor. Always verify answers against current FAA regulations and publications.
+  </footer>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/core.js"></script>
+  <script src="data/private.js"></script>
+  <script src="data/instrument.js"></script>
+  <script src="data/commercial.js"></script>
+  <script src="data/cfi.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/recorder.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
