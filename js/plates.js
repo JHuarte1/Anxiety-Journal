@@ -246,7 +246,7 @@
     s += T(xL + 58, r3 + 11, 'MISSED APPROACH:', { size: 7.5, bold: true });
     wrap(maTxt, 72).slice(0, 4).forEach((l, i) => { s += T(xL + 58 + (i === 0 ? 78 : 0), r3 + 11 + i * 9, l, { size: 7.5 }); });
     s += `<line x1="${xR - 96}" y1="${r3}" x2="${xR - 96}" y2="${r3 + r3h}" stroke="#000" stroke-width=".8"/>`;
-    s += msaSvg(D, xR - 48, r3 + 33, 15, r3, r3 + r3h);
+    s += msaSvg(D, xR - 48, r3 + 35, 19, r3, r3 + r3h);
     // row 4: communications
     const r4 = r3 + r3h;
     const cm = D.comm, cells = [`ATIS ${cm.atis}`, cm.app, `${D.ap.n.split(' ')[0]} TOWER ${cm.twr}${D.twrHrs ? '*' : ''}`, `GND CON ${cm.gnd}`, `CLNC DEL ${cm.clnc}`, `UNICOM ${cm.unicom}`];
@@ -290,7 +290,13 @@
     const a1 = D.msaHiFirst ? D.msaHi : D.msaLo, a2 = D.msaHiFirst ? D.msaLo : D.msaHi;
     const pt = a => [cx + r * Math.sin(rad(a)), cy - r * Math.cos(rad(a))];
     const [x1, y1] = pt(geo1), [x2, y2] = pt(geo2);
-    const lab = (a, v) => { const p = [cx + r * 0.52 * Math.sin(rad(a)), cy - r * 0.52 * Math.cos(rad(a))]; return T(p[0], p[1] + 3, v, { size: 7.5, bold: true, anchor: 'middle' }); };
+    const lab = (a, v) => {
+      // keep the two sector altitudes apart: push sideways when the dividing line is near vertical
+      const sx = Math.sin(rad(a)), cy2 = Math.cos(rad(a));
+      const k = Math.abs(sx) > 0.6 ? r * 0.56 : r * 0.5;
+      const p = [cx + k * sx, cy - k * cy2];
+      return T(p[0], p[1] + 2.6, v, { size: 6.6, bold: true, anchor: 'middle' });
+    };
     const arrow = a => { const [x, y] = pt(a), [xi, yi] = [cx + (r - 6) * Math.sin(rad(a)), cy - (r - 6) * Math.cos(rad(a))]; return `<path d="M${f1(xi)},${f1(yi)} L${f1(x + (xi - x) * 0.2 + 2.5 * Math.cos(rad(a)))},${f1(y + (yi - y) * 0.2 + 2.5 * Math.sin(rad(a)))} L${f1(x + (xi - x) * 0.2 - 2.5 * Math.cos(rad(a)))},${f1(y + (yi - y) * 0.2 - 2.5 * Math.sin(rad(a)))} z" fill="#000"/>`; };
     const bl = (a, v) => {
       let x = cx + (r + 12) * Math.sin(rad(a)), y = cy - (r + 6) * Math.cos(rad(a)) + 3;
@@ -301,7 +307,7 @@
     return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#000" stroke-width="1"/>
       <line x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}" stroke="#000" stroke-width=".8"/>${arrow(geo1)}${arrow(geo2)}
       ${lab(n360(geo1 + 90), a1)}${lab(n360(geo2 + 90), a2)}${bl(geo1, b)}${bl(geo2, n360(b + 180))}
-      ${T(cx, yTop + 9, `MSA ${D.kind === 'ils' ? D.vorId : D.iaf.name} 25 NM`, { size: 6.2, anchor: 'middle' })}`;
+      ${T(cx, yTop + 8.5, `MSA ${D.kind === 'ils' ? D.vorId : D.iaf.name} 25 NM`, { size: 6.2, anchor: 'middle' })}`;
   }
   // which MSA applies on a given radial (geographic direction from facility)
   function msaFor(D, radial) {

@@ -53,6 +53,9 @@ A module shows **HOLD SHORT: not ready yet** until all six requirements are met.
 
 The sign-off is a personal confidence milestone, **not an FAA endorsement**.
 
+### Fuel stop (take a break)
+After a set amount of active study time (45 minutes by default; **Settings → Fuel stop reminder** sets 30, 45, 60, or 90 minutes, or turns it off), a **⛽ FUEL STOP** flag appears. It shows up between questions or drills and never interrupts the student while they are thinking or answering out loud. The student can take a 5, 10, or 15 minute break, with a countdown and a fuel gauge that fills, or choose **Keep flying** to keep going. If they keep flying, the reminder comes back 20 minutes later. Stepping away for 10 minutes or more counts as a break and resets the timer. The flag has no effect on points.
+
 ### Saving progress
 The pilot's name, points, ratings, notes, and sign-offs save automatically in the browser (localStorage). Voice recordings are stored on the device (IndexedDB) and are never uploaded. **Settings → Download backup** exports progress to a file that can be restored on any device.
 

@@ -452,6 +452,27 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--p
 .modal-back { position: fixed; inset: 0; background: rgba(5,10,25,.55); z-index: 70; display: grid; place-items: center; padding: 16px; }
 .modal { background: var(--card-solid); color: var(--ink); border-radius: var(--radius); padding: 26px; max-width: 460px; width: 100%; box-shadow: var(--shadow); }
 
+
+/* ---------- Fuel stop */
+.fuel-modal { text-align: left; }
+.fuel-sign {
+  display: inline-flex; align-items: center; gap: 8px; background: #f2a93b; color: #2a1a00; font-family: var(--mono); font-weight: 700;
+  letter-spacing: .12em; padding: 6px 14px; border-radius: 6px; border: 2px solid #2a1a00; box-shadow: 0 2px 0 #2a1a00; margin-bottom: 12px;
+}
+.fuel-sign.ok { background: var(--ok); color: #fff; border-color: #0d3b1f; box-shadow: 0 2px 0 #0d3b1f; }
+.fuel-icon { font-size: 1.15rem; letter-spacing: 0; }
+.fuel-ideas { margin: 10px 0 14px; padding-left: 20px; color: var(--ink-soft); }
+.fuel-ideas li { margin: 3px 0; }
+.fuel-label { margin: 0 0 6px; font-weight: 700; }
+.fuel-btns { gap: 8px; }
+.fuel-skip { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--card-border); }
+.fuel-break { text-align: center; }
+.fuel-break .row { justify-content: center; }
+.fuel-gauge { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-family: var(--mono); font-weight: 700; }
+.fuel-gauge .bar { flex: 1; height: 12px; }
+.fuel-gauge .bar span { transition: width .5s linear; }
+.fuel-clock { font-family: var(--mono); font-size: 2.6rem; font-weight: 700; margin: 6px 0; }
+
 /* ---------- Misc */
 .how-steps { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin-top: 10px; }
 .how-steps div { background: var(--track); border-radius: 14px; padding: 12px 14px; }

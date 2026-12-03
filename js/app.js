@@ -417,6 +417,9 @@
           ${[['auto', 'Match device'], ['day', '☀️ Dawn'], ['night', '🌙 Night flight']].map(([v, l]) => `<label><input type="radio" name="theme" value="${v}" ${S.settings.theme === v ? 'checked' : ''}>${l}</label>`).join('')}
         </div></fieldset>
         <label class="switch"><input type="checkbox" id="autorec" ${S.settings.autoRec ? 'checked' : ''}> Start recording automatically when the think timer ends</label>
+        <fieldset><legend>⛽ Fuel stop reminder</legend><div class="seg">
+          ${[[0, 'Off'], [30, '30 min'], [45, '45 min'], [60, '60 min'], [90, '90 min']].map(([v, l]) => `<label><input type="radio" name="fuel" value="${v}" ${fuelMins() === v ? 'checked' : ''}>${l}</label>`).join('')}
+        </div><p class="faint" style="margin:6px 0 0">After this much study time without a break, you'll get a fuel stop flag suggesting a short break. You can always keep flying.</p></fieldset>
       </section>
       <section class="card">
         <h2>💾 Back up your progress</h2>
@@ -438,6 +441,7 @@
       </section>`;
     document.querySelectorAll('input[name="theme"]').forEach(r => r.addEventListener('change', () => { S.settings.theme = r.value; Store.save(); applyTheme(); }));
     $('#autorec').addEventListener('change', e => { S.settings.autoRec = e.target.checked; Store.save(); });
+    document.querySelectorAll('input[name="fuel"]').forEach(r => r.addEventListener('change', () => { S.settings.fuelMins = Number(r.value); Store.save(); }));
     $('#import').addEventListener('change', e => {
       const file = e.target.files[0];
       if (!file) return;
@@ -856,7 +860,7 @@
       const on = v.classList.toggle('zoomed');
       b.textContent = on ? '🔍 Fit to screen' : '🔍 Enlarge chart';
     },
-    'drill-next'() { newDrill(); renderDrill(); window.scrollTo(0, 0); },
+    'drill-next'() { newDrill(); renderDrill(); window.scrollTo(0, 0); setTimeout(fuelCheck, 400); },
     async rec() {
       if (Voice.Rec.active) { await stopRecording(); renderSession(); return; }
       try { await Voice.Rec.start(); renderSession(); }
@@ -881,6 +885,7 @@
       else toast(pts ? `+${pts} points` : 'Logged. Points for this one already counted today.');
       session.idx++;
       resetPhase();
+      if (current() && fuelDue()) { showFuelStop(Math.round((Date.now() - fuelState.start) / 60e3), () => renderSession()); return; }
       renderSession();
     },
     begin() { session.idx++; resetPhase(); renderSession(); },
@@ -951,7 +956,115 @@
     if (e.key === ' ' && session.phase === 'think' && current() && current().type === 'q') { e.preventDefault(); toSpeak(); }
   });
 
-  window.addEventListener('hashchange', route);
+
+  // ---------- Fuel stop: a gentle break reminder after long study stretches
+  // Continuous study time is measured from activity. A 10-minute gap counts as a break and resets it.
+  const FUEL_KEY = 'clear-to-pass-fuel';
+  const FUEL_IDLE = 10 * 60e3, FUEL_SNOOZE = 20 * 60e3;
+  const FUEL_IDEAS = ['Stand up and stretch your back and shoulders', 'Drink a glass of water', 'Look out a window at something far away to rest your eyes', 'Take a short walk', 'Take five slow breaths', 'Grab a snack'];
+  let fuelState = (() => { try { return JSON.parse(localStorage.getItem(FUEL_KEY)) || {}; } catch (e) { return {}; } })();
+  let fuelOpen = false;
+  const fuelSave = () => { try { localStorage.setItem(FUEL_KEY, JSON.stringify(fuelState)); } catch (e) { /* reminder still works for this visit */ } };
+  const fuelMins = () => { const v = Store.state.settings.fuelMins; return v === undefined ? 45 : Number(v); };
+  function fuelMark() {
+    const now = Date.now();
+    if (fuelOpen) return;
+    if (!fuelState.start || now - (fuelState.last || 0) > FUEL_IDLE) { fuelState.start = now; fuelState.snooze = 0; }
+    fuelState.last = now;
+    fuelSave();
+  }
+  function fuelSafeMoment() {
+    if (fuelOpen || document.querySelector('.modal-back')) return false;
+    if (window.Voice && Voice.Rec.active) return false;
+    if (session && !session.done) {
+      if (session.breathe) return false;
+      const it = current();
+      if (it && it.type === 'q' && session.phase !== 'reveal') return false; // never interrupt thinking or speaking
+    }
+    return true;
+  }
+  function fuelDue() {
+    const mins = fuelMins();
+    if (!mins || !fuelState.start || fuelOpen) return false;
+    const now = Date.now();
+    if (now - (fuelState.last || 0) > FUEL_IDLE) return false; // already resting
+    return now - fuelState.start >= mins * 60e3 && now >= (fuelState.snooze || 0);
+  }
+  function fuelCheck() {
+    if (fuelDue() && fuelSafeMoment()) showFuelStop(Math.round((Date.now() - fuelState.start) / 60e3));
+  }
+  let fuelOnDone = null;
+  function fuelDone() { const f = fuelOnDone; fuelOnDone = null; if (f) f(); }
+  function showFuelStop(studied, onDone) {
+    fuelOpen = true;
+    fuelOnDone = onDone || null;
+    const back = document.createElement('div');
+    back.className = 'modal-back fuel-back';
+    const ideas = shuffle(FUEL_IDEAS).slice(0, 3);
+    back.innerHTML = `<div class="modal fuel-modal" role="dialog" aria-modal="true" aria-labelledby="f-title">
+      <div class="fuel-sign" aria-hidden="true"><span class="fuel-icon">⛽</span><span>FUEL STOP</span></div>
+      <h2 id="f-title">You've been studying for ${studied} minutes</h2>
+      <p class="muted">Pilots plan fuel stops before the tanks run low. Your brain works the same way: a short break helps what you just practiced stick, and you'll come back sharper.</p>
+      <ul class="fuel-ideas">${ideas.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+      <p class="fuel-label">Take a break:</p>
+      <div class="row fuel-btns">${[5, 10, 15].map(m => `<button class="btn ${m === 10 ? '' : 'ghost'}" data-fuel="${m}">${m} min</button>`).join('')}</div>
+      <div class="fuel-skip"><button class="linkbtn" data-fuel="skip">Keep flying</button><span class="faint">It's your call. I'll check in again in ${FUEL_SNOOZE / 60e3} minutes.</span></div>
+    </div>`;
+    document.body.appendChild(back);
+    const first = back.querySelector('[data-fuel="10"]');
+    if (first) first.focus();
+    const keep = () => { fuelState.snooze = Date.now() + FUEL_SNOOZE; fuelSave(); back.remove(); fuelOpen = false; toast(`Roger. Fuel stop reminder in ${FUEL_SNOOZE / 60e3} minutes.`); fuelDone(); };
+    back.addEventListener('keydown', e => { if (e.key === 'Escape' && !back.querySelector('.fuel-break')) keep(); });
+    back.addEventListener('click', e => {
+      const b = e.target.closest('[data-fuel]');
+      if (!b) return;
+      if (b.dataset.fuel === 'skip') return keep();
+      if (b.dataset.fuel === 'back') return endBreak(back);
+      startBreak(back, Number(b.dataset.fuel));
+    });
+  }
+  function startBreak(back, mins) {
+    const until = Date.now() + mins * 60e3, total = mins * 60e3;
+    const ideas = shuffle(FUEL_IDEAS);
+    const box = back.querySelector('.fuel-modal');
+    box.innerHTML = `<div class="fuel-break">
+      <div class="fuel-sign" aria-hidden="true"><span class="fuel-icon">⛽</span><span>REFUELING</span></div>
+      <div class="fuel-gauge" aria-hidden="true"><span class="fg-e">E</span><div class="bar"><span id="fg-fill" style="width:0%"></span></div><span class="fg-f">F</span></div>
+      <p class="fuel-clock" id="fg-clock" role="timer" aria-live="off">${mins}:00</p>
+      <p class="muted" id="fg-idea">${esc(ideas[0])}</p>
+      <div class="row"><button class="btn ghost" data-fuel="back">I'm back early</button></div>
+    </div>`;
+    let n = 0;
+    const tick = () => {
+      if (!document.body.contains(back)) return clearInterval(timer);
+      const left = Math.max(0, until - Date.now());
+      const pctFull = Math.round((1 - left / total) * 100);
+      $('#fg-fill', back).style.width = pctFull + '%';
+      $('#fg-clock', back).textContent = `${Math.floor(left / 60e3)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
+      if (++n % 20 === 0) $('#fg-idea', back).textContent = ideas[(n / 20) % ideas.length];
+      if (!left) {
+        clearInterval(timer);
+        box.innerHTML = `<div class="fuel-break"><div class="fuel-sign ok" aria-hidden="true"><span class="fuel-icon">✈️</span><span>TOPPED OFF</span></div>
+          <h2>Welcome back</h2><p class="muted">Tanks are full. Pick up right where you left off.</p>
+          <div class="row"><button class="btn" data-fuel="back">Back to studying</button></div></div>`;
+        const b = back.querySelector('[data-fuel="back"]'); if (b) b.focus();
+      }
+    };
+    const timer = setInterval(tick, 500);
+    tick();
+  }
+  function endBreak(back) {
+    fuelState = { start: Date.now(), last: Date.now(), snooze: 0 };
+    fuelSave();
+    back.remove();
+    fuelOpen = false;
+    fuelDone();
+  }
+  ['click', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, fuelMark, { passive: true, capture: true }));
+  setInterval(fuelCheck, 30e3);
+  window.CTPFuel = { check: fuelCheck, state: () => fuelState };
+
+  window.addEventListener('hashchange', () => { route(); setTimeout(fuelCheck, 400); });
   window.addEventListener('beforeunload', e => {
     if (session && !session.done && session.results.length) { e.preventDefault(); e.returnValue = ''; }
   });
