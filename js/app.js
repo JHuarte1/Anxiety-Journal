@@ -290,6 +290,7 @@
       <a class="back" href="#/m/${mid}">← ${esc(d.name)}</a>
       <div class="page-title"><p class="eyebrow" style="color:#ffd98f">${d.code} · Checkride scenarios</p><h1>Fly a realistic oral</h1>
         <p>Real orals are often built around one flight. You'll get an examiner briefing, then a chain of questions where things change as you go.</p></div>
+      <p class="tip" style="margin-bottom:16px">🗺️ Scenarios use real airports with practice weather. Airport details and procedures change, so always check current charts, NOTAMs, and the Chart Supplement before flying anywhere for real.</p>
       <div class="grid grid-2">${d.scenarios.map(s => `
         <article class="card scen-card">
           <div class="row"><span class="pill ${s.difficulty === 'Deep dive' ? 'hard' : 'new'}">${esc(s.difficulty)}</span>${m.scen[s.id] ? `<span class="pill good">✓ Flown ${m.scen[s.id]}×</span>` : ''}</div>
@@ -523,7 +524,7 @@
           <div class="brief-item"><b>Route</b>${esc(s.route)}</div>
           <div class="brief-item"><b>On board</b>${esc(s.people)}</div>
         </div>
-        <p class="eyebrow">Weather &amp; notes</p>
+        <p class="eyebrow">Weather &amp; notes <span class="faint" style="text-transform:none;letter-spacing:0;font-weight:600">(practice weather)</span></p>
         <div class="wx">${s.wx.map(esc).join('\n')}</div>
         <p class="tip">The examiner will walk you through this flight with ${s.steps.length} questions. Things will change as you go. Think like the pilot in command.</p>
         <button class="btn big" data-act="begin">Begin the oral</button>

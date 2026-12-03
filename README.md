@@ -11,7 +11,7 @@ You've done the work. Clear to Pass helps you practice *saying it* so you walk i
 4. See the checkride-ready answer, the key points the examiner wants to hear, and the reference. Play back your recording, rewrite the answer in your own words, and rate yourself honestly.
 
 ### Checkride scenarios
-Each certificate has six realistic, chained scenarios. Each one starts with an examiner briefing (aircraft, route, people on board, METAR/TAF/NOTAMs), and the situation changes as the questions go on.
+Each certificate has nine realistic, chained scenarios set at real airports (Catalina, Oshkosh, the Hudson River corridor, Arcata, Telluride, Leadville, and more). Each one starts with an examiner briefing (aircraft, route, people on board, METAR/TAF/NOTAMs), and the situation changes as the questions go on. Weather is practice weather; always check current charts and the Chart Supplement for real flights.
 
 ### Points, Hold Short, and the sign-off
 | Earn points | |

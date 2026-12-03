@@ -197,10 +197,10 @@ CTP.addModule({
     {
       id: 'cs2', title: 'Gear Won\'t Come Down', difficulty: 'Deep dive',
       aircraft: 'Piper PA-28R Arrow (electro-hydraulic gear, free-fall emergency extension)',
-      route: 'Returning to your home airport after a cross-country',
+      route: 'Returning to Chino, CA (KCNO) after a cross-country',
       people: 'Solo',
       brief: 'On downwind, you put the gear handle down. No green lights. The gear-in-transit light is off.',
-      wx: ['KHOME 181652Z 22008KT 10SM CLR 24/11 A3001'],
+      wx: ['KCNO 181652Z 22008KT 10SM CLR 24/11 A3001'],
       steps: [
         { q: 'What are your first actions?', a: 'Fly the airplane. I\'d tell the tower I have a gear issue and leave the pattern to a safe area so I can troubleshoot without rushing. Then I check: gear handle fully down, master and alternator on, gear circuit breaker in, and test the indicator lights (or swap bulbs). It could just be a burned-out bulb or a dimmer switch for night lighting.', k: ['Fly the airplane', 'Leave the pattern', 'Check handle, breaker, master', 'Test or swap bulbs', 'Check the light dimmer'], r: 'POH Section 3; AFH Ch. 12' },
         { q: 'The lights test fine and the breaker is in. What\'s next?', a: 'The emergency extension per the POH. In the Arrow, I slow below the emergency extension speed, put the gear handle down, then pull the emergency gear extension lever to release hydraulic pressure so the gear free-falls, and yaw the airplane if needed to help it lock. Then check for three green lights.', k: ['Slow down', 'Handle down', 'Emergency extension lever', 'Yaw if needed', 'Verify three green'], r: 'POH Section 3' },
@@ -270,6 +270,54 @@ CTP.addModule({
         { q: 'How would you respond to your friend?', a: 'I\'d thank them and explain that I can\'t legally fly their executive for pay in a rental airplane. I\'d suggest a legitimate Part 135 charter operator, or if their company owns an airplane, I could fly it as their pilot. Being clear and professional protects everyone.', k: ['Decline politely', 'Suggest a 135 operator', 'Offer legal alternatives'], r: '14 CFR 119; AC 120-12A' }
       ],
       debrief: ['Illegal charter is a serious and common checkride topic.', 'Who has operational control matters.', 'A professional pilot protects passengers by saying no.']
+    },
+    {
+      id: 'cs7', title: 'Jump Pilot for a Summer', difficulty: 'Standard',
+      aircraft: 'Cessna 182 configured for skydiving (approved for door-off operations)',
+      route: 'Lodi, CA drop zone (non-towered, near KSCK Stockton and under Sacramento/Stockton airspace) — climbs to 13,000 ft, drops within a few miles of the field',
+      people: 'Four skydivers per load',
+      brief: 'A Central Valley drop zone offers you a summer job flying jumpers. You\'ll fly up to 15 loads a day in the heat.',
+      wx: ['KSCK 151753Z 31010KT 10SM CLR 35/09 A2994', 'Winds aloft 12,000: 28025KT'],
+      steps: [
+        { q: 'Is it legal for you to be paid to fly jumpers with a commercial certificate?', a: 'Yes. Parachute jump operations conducted within a 25 SM radius of the departure airport are one of the 119.1(e) exceptions, so no air carrier certificate is needed. I need a commercial certificate and a second-class medical, and the jump operation follows Part 105.', k: ['119.1(e) parachute exception (within 25 SM)', 'Commercial certificate + second-class medical', 'Part 105 governs jumps'], r: '14 CFR 119.1(e)(6), Part 105' },
+        { q: 'What does the airplane need?', a: 'Since I\'m carrying persons for hire, it needs a 100-hour inspection in addition to the annual. Flying with the door removed requires approval, often through a supplemental type certificate or field approval, and operating limitations. Each jumper needs a seat belt or approved restraint for takeoff and landing.', k: ['100-hour inspection', 'Door-off approval', 'Restraints for jumpers'], r: '14 CFR 91.409(b), 91.107(a)(3)' },
+        { q: 'What must happen before the jumpers exit?', a: 'ATC must be notified and the jump authorized where required: Part 105 requires notifying the ATC facility before jumps, and an authorization for jumps in controlled airspace. I\'d call the jump run on the frequency, get a "jumpers away" clearance from ATC as needed, check for traffic below, and set the airplane up for exit at the right spot considering winds aloft.', k: ['Notify ATC per Part 105', 'Authorization in controlled airspace', 'Check traffic below', 'Account for winds aloft'], r: '14 CFR 105.13, 105.15, 105.25; AIM 3-5-4' },
+        { q: 'You climb to 13,000 feet on each load, taking about 20 minutes. Do you need oxygen?', a: 'For required crew, oxygen is required for time spent above 12,500 up to 14,000 feet MSL beyond 30 minutes. With quick climbs and descents I might not exceed 30 minutes per load, but many loads in a day add up to fatigue and hypoxia risk. I\'d consider using oxygen anyway, and watch for symptoms.', k: ['12,500–14,000: required after 30 minutes', 'Above 14,000: always', 'Cumulative fatigue', 'Consider using oxygen anyway'], r: '14 CFR 91.211' },
+        { q: 'After the jumpers exit, you\'re tempted to dive straight down to get the next load. What\'s the concern?', a: 'Rapid descents with power pulled back can shock-cool the engine, causing cracked cylinders, and I\'d also risk exceeding Vne or Vno in turbulence. I\'d manage the descent with some power and proper mixture, watch cylinder head temperature, and stay within speed limits. I also need to watch for other jump aircraft and canopies.', k: ['Shock cooling', 'Stay within speed limits', 'Manage CHT with power', 'Watch for canopies and traffic'], r: 'PHAK Ch. 7; POH Section 2, 4' }
+      ],
+      debrief: ['Jump flying is a 119.1(e) exception with Part 105 rules.', '100-hour inspections apply when carrying persons for hire.', 'Engine management and fatigue matter on repetitive flights.']
+    },
+    {
+      id: 'cs8', title: 'Aerial Photo Shoot over the Bay', difficulty: 'Deep dive',
+      aircraft: 'Cessna 172N (high wing, window opens for photos)',
+      route: 'KHWD Hayward → over the San Francisco Bay and the Golden Gate Bridge → KHWD',
+      people: 'A professional photographer hired by a real estate company',
+      brief: 'A real estate company is paying you to fly its photographer over waterfront properties and then to get a shot of the Golden Gate Bridge. The photographer wants low, tight circles.',
+      wx: ['KHWD 191755Z 29012KT 10SM FEW025 18/10 A3008', 'KSFO 191756Z 29018G24KT 10SM FEW020 17/10 A3007'],
+      steps: [
+        { q: 'Can you take payment for this with your commercial certificate?', a: 'Yes, aerial photography is aerial work and one of the 119.1(e) exceptions, so it doesn\'t require an air carrier certificate. The photographer is part of the work, not a passenger being transported from place to place. I still need a second-class medical and must follow all Part 91 rules.', k: ['Aerial photography is aerial work', '119.1(e) exception', 'Second-class medical', 'Part 91 still applies'], r: '14 CFR 119.1(e)(4), 61.133' },
+        { q: 'The photographer wants you to circle 500 feet over a waterfront neighborhood. What do you say?', a: 'Over a congested area, I must stay 1,000 feet above the highest obstacle within 2,000 feet horizontally, and always high enough to make an emergency landing without undue hazard. So 500 feet over the neighborhood isn\'t legal. I\'d explain that and offer angles from a legal altitude or over the water nearby, where the 500-foot rule from people, vessels, and structures applies.', k: ['Congested area: 1,000 ft within 2,000 ft', 'Explain the rules professionally', 'Offer legal alternatives'], r: '14 CFR 91.119' },
+        { q: 'The Golden Gate Bridge is under the San Francisco Class B. How do you get the shot legally?', a: 'I study the TAC to find the Class B floors in that area and either stay below the shelf while respecting minimum altitudes, or request a Class B clearance from NorCal Approach. I\'d plan the route, frequencies, and altitudes before takeoff, since the bridge area is busy with tour flights and helicopters.', k: ['Know the Class B floor', 'Stay below or get a clearance', 'Plan before takeoff', 'Busy tour traffic'], r: '14 CFR 91.131; San Francisco TAC' },
+        { q: 'The photographer keeps asking for steeper, slower turns. What\'s the risk and how do you manage it?', a: 'Steep, slow turns at low altitude are a classic stall-spin setup, because load factor raises stall speed while I\'m distracted. I keep the bank within a safe limit (about 30–45°), maintain a safe airspeed well above stall, keep coordinated, and tell the photographer the limits before takeoff. If they want a tighter angle, I fly another pass rather than a steeper turn.', k: ['Steep + slow + low = stall-spin risk', 'Bank limits and airspeed margin', 'Coordination', 'Brief limits before takeoff'], r: 'AFH Ch. 4, 5; PHAK Ch. 5' },
+        { q: 'With the window open and gear in the cabin, what else do you brief?', a: 'Securing loose items (lens caps, bags) so nothing falls out or jams controls, keeping straps and camera gear clear of the controls, how the window opens and its speed limit per the POH, seat belts on at all times, and how we\'ll communicate. I\'d also make sure the photographer knows I have the final say on maneuvers.', k: ['Secure loose items', 'Keep gear clear of controls', 'Window speed limit', 'Seat belts', 'PIC has final say'], r: '14 CFR 91.3, 91.107; POH' }
+      ],
+      debrief: ['Aerial work for hire is a 119.1(e) exception, but Part 91 still applies.', 'Minimum safe altitudes don\'t change for paying customers.', 'Steep, slow turns at low altitude are a stall-spin trap.']
+    },
+    {
+      id: 'cs9', title: 'Pipeline Patrol in West Texas', difficulty: 'Standard',
+      aircraft: 'Cessna 182 with long-range tanks',
+      route: 'KMAF Midland → patrol of a pipeline route across the Permian Basin → KMAF (≈4.5 hours)',
+      people: 'Solo',
+      brief: 'An energy company hires you to fly its pipeline routes, looking for leaks, construction near the pipeline, and other hazards. You\'ll fly low and slow for hours over oil field country in the summer heat.',
+      wx: ['KMAF 221753Z 18018G27KT 10SM SCT060 38/04 A2992', 'Convective outlook: isolated thunderstorms after 2100Z; blowing dust possible'],
+      steps: [
+        { q: 'Is this flight legal with your commercial certificate?', a: 'Yes. Powerline and pipeline patrol is one of the 119.1(e) aerial work exceptions, so I can be paid without an air carrier certificate. The company might also have its own requirements for training and experience.', k: ['Pipeline patrol is a 119.1(e) exception', 'Commercial certificate + second-class medical'], r: '14 CFR 119.1(e)(4)' },
+        { q: 'What minimum altitudes apply out here?', a: 'Over sparsely populated areas, I can\'t fly closer than 500 feet to any person, vessel, vehicle, or structure, and I must always be high enough for a safe emergency landing. Near towns, the congested-area rule applies. Pipeline patrol companies sometimes operate under specific FAA waivers, but I\'d need to see them in writing.', k: ['Sparse areas: 500 ft from people and structures', 'Always allow an emergency landing', 'Congested areas: 1,000 ft', 'Waivers in writing only'], r: '14 CFR 91.119' },
+        { q: 'What are the biggest hazards of low-altitude flying in the oil fields?', a: 'Towers, guy wires, power lines, and drilling rigs that are hard to see, birds, heat and density altitude reducing performance, turbulence from strong winds and thermals, fatigue from long hours, and distraction from looking at the pipeline instead of flying. I\'d study obstacles on the sectional, keep enough altitude to avoid them, and take breaks.', k: ['Towers, wires, rigs', 'Birds', 'Heat, turbulence, density altitude', 'Fatigue and distraction'], r: 'PHAK Ch. 17; AIM 7-6' },
+        { q: 'Halfway through, you see blowing dust ahead and a thunderstorm building to the west. What do you do?', a: 'I don\'t press on. Blowing dust can drop visibility to near zero quickly, and thunderstorms bring gust fronts, wind shear, and microbursts that can extend miles from the storm. I\'d turn away from the storm and head to the nearest airport with good weather, or back to Midland if it\'s still clear, and finish the job another day.', k: ['Dust can drop visibility fast', 'Gust fronts reach far from storms', 'Turn away early', 'Finish another day'], r: 'AC 00-6B; AIM 7-1-29' },
+        { q: 'How do you plan for an engine failure on this flight?', a: 'At low altitude, I have very little time, so I constantly look for landing spots like roads (watching for power lines), fields, and pads. I fly a little higher where the terrain is unforgiving, keep my hand-flying and emergency procedures fresh, carry water and survival gear for the heat, and file a flight plan with my route so search and rescue knows where to look.', k: ['Always have a landing spot', 'Watch for wires near roads', 'Survival gear and water', 'File a flight plan / company tracking'], r: 'AFH Ch. 18; AIM 6-2' }
+      ],
+      debrief: ['Pipeline patrol is aerial work under 119.1(e).', 'Low-altitude work needs obstacle awareness and emergency planning.', 'Weather in the desert can change quickly.']
     }
   ]
 });
