@@ -21,7 +21,7 @@
     needs:  { label: 'Needs work', emoji: '😬', pts: 2,  score: 0 }
   };
 
-  const BONUS = { record: 3, notes: 5, session: 15, scenarioFirst: 50, scenarioRepeat: 10, dailyPractice: 10 };
+  const BONUS = { record: 3, notes: 5, session: 15, scenarioFirst: 50, scenarioRepeat: 10, dailyPractice: 10, drill: 2, drillDailyCap: 40 };
 
   const RANKS = [
     { at: 0,    name: 'Student Pilot',  badge: '🪽' },
@@ -129,6 +129,24 @@
     return pts;
   }
 
+  // Visual drills: +2 per correct answer, capped per module per day so they can't be farmed.
+  function drill(mid, type, correct) {
+    const m = mod(mid);
+    const dr = m.drills || (m.drills = { stats: {}, day: null, today: 0 });
+    const st = dr.stats[type] || (dr.stats[type] = { n: 0, c: 0 });
+    st.n++; if (correct) st.c++;
+    const t = today();
+    if (dr.day !== t) { dr.day = t; dr.today = 0; }
+    let pts = 0;
+    if (correct && dr.today < BONUS.drillDailyCap) { pts = Math.min(BONUS.drill, BONUS.drillDailyCap - dr.today); dr.today += pts; m.points += pts; }
+    save();
+    return pts;
+  }
+  function drillStats(mid) {
+    const dr = mod(mid).drills || { stats: {}, day: null, today: 0 };
+    return { stats: dr.stats, today: dr.day === today() ? dr.today : 0 };
+  }
+
   function completeScenario(mid, sid) {
     const m = mod(mid);
     const first = !m.scen[sid];
@@ -222,7 +240,7 @@
     REQ, RATING, BONUS,
     get state() { return S; },
     get storageOk() { return storageOk; },
-    save, mod, touch, rate, saveNotes, getNotes, history, finishSession, completeScenario, recordMock, markReady,
+    save, mod, touch, rate, drill, drillStats, saveNotes, getNotes, history, finishSession, completeScenario, recordMock, markReady,
     reviewDeck, status, totalPoints, exportData, importData, resetModule, resetAll, today, daysSince
   };
 })();

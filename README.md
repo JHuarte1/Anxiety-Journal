@@ -11,7 +11,19 @@ You've done the work. Clear to Pass helps you practice *saying it* so you walk i
 4. See the checkride-ready answer, the key points the examiner wants to hear, and the reference. Play back your recording, rewrite the answer in your own words, and rate yourself honestly.
 
 ### Checkride scenarios
-Each certificate has nine realistic, chained scenarios set at real airports (Catalina, Oshkosh, the Hudson River corridor, Arcata, Telluride, Leadville, and more). Each one starts with an examiner briefing (aircraft, route, people on board, METAR/TAF/NOTAMs), and the situation changes as the questions go on. Weather is practice weather; always check current charts and the Chart Supplement for real flights.
+Each certificate has twelve realistic, chained scenarios set at real airports (Catalina, Oshkosh, the Hudson River corridor, Arcata, Telluride, Leadville, and more), including a Pacific Northwest set: the San Juan Islands, Snoqualmie Pass, the Columbia River Gorge, winter IFR from Paine Field, crossing the Cascades, coastal fog at Astoria, Mt. Rainier tours, Boeing Field, Bend, and Hillsboro. Each one starts with an examiner briefing (aircraft, route, people on board, METAR/TAF/NOTAMs), and the situation changes as the questions go on. Weather is practice weather; always check current charts and the Chart Supplement for real flights.
+
+### Visual drills
+Examiners love to hand you a picture. Each checkride has a **Visual drills** page with drawn, randomly generated practice, so it never runs out:
+
+- **VOR:** read a CDI with TO/FROM flags ("which radial?") and match an indication to a position on the chart
+- **Holding entries:** a real-style hold clearance plus your heading; pick direct, teardrop, or parallel, then see it drawn
+- **Approach plate:** a practice ILS/LOC plate (DA, MDA, glideslope intercept, MSA, missed approach)
+- **Sectional chart:** airspace symbols, Class B/C/D floors and ceilings, airport data blocks, obstacles and MEFs
+- **Airport signs, hold-short markings, and light gun signals**
+- **Instrument failures:** a full six-pack to diagnose (blocked pitot or static, vacuum, electrical, unusual attitudes)
+
+Plates, holds, and instrument failures ask you to **say your answer out loud first**, then check yourself. Charts and plates are drawn practice versions, not real FAA charts.
 
 ### Points, Hold Short, and the sign-off
 | Earn points | |
@@ -22,6 +34,7 @@ Each certificate has nine realistic, chained scenarios set at real airports (Cat
 | 🎙️ Recorded your answer | +3 |
 | ✍️ Wrote it in your own words (first time) | +5 |
 | 🗺️ Completed a scenario | +50 (repeat +10) |
+| 🧭 Correct visual drill (up to 40 a day) | +2 |
 | 🛫 Finished a flight of 5+ questions | +15 |
 | 📅 Practiced on a new day | +10 |
 
@@ -68,6 +81,7 @@ css/styles.css      dawn / night-flight themes
 js/core.js          module registry
 js/storage.js       progress, points, readiness rules
 js/recorder.js      voice recording (device-only)
+js/drills.js        visual drill generators (VOR, holds, charts, signs, plates, six-pack)
 js/app.js           views and practice sessions
 data/*.js           question banks + scenarios
 ```

@@ -104,6 +104,7 @@
       if (parts[2] === 'practice') return viewSetup(mid);
       if (parts[2] === 'scenarios') return viewScenarios(mid);
       if (parts[2] === 'signoff') return viewSignoff(mid);
+      if (parts[2] === 'drills') return parts[3] ? viewDrill(mid, parts[3]) : viewDrills(mid);
       return viewModule(mid);
     }
     if (parts[0] === 'session') return session ? renderSession() : (location.hash = '#/');
@@ -207,6 +208,7 @@
       ${banner}
       <div class="actions">
         <a class="tile" href="#/m/${mid}/practice"><span class="t-icon">✈️</span><strong>Practice</strong><small>Shuffled questions with a think timer</small></a>
+        <a class="tile" href="#/m/${mid}/drills"><span class="t-icon">🧭</span><strong>Visual drills</strong><small>VORs, charts, signs${mid === 'instrument' ? ', holds, plates' : ''}, and instruments</small></a>
         <a class="tile" href="#/m/${mid}/scenarios"><span class="t-icon">🗺️</span><strong>Checkride scenarios</strong><small>${st.scenDone} of ${d.scenarios.length} complete</small></a>
         <button class="tile" data-act="review" data-mid="${mid}" ${review ? '' : 'aria-disabled="true"'}><span class="t-icon">🔁</span><strong>Review pattern</strong><small>${review ? `${review} question${review > 1 ? 's' : ''} rated "Needs work"` : 'Nothing to review right now'}</small></button>
         <button class="tile" data-act="mock" data-mid="${mid}" ${st.mockUnlocked ? '' : 'aria-disabled="true"'}><span class="t-icon">📋</span><strong>Mock Oral</strong><small>${st.mockUnlocked ? `${REQ.mockSize} questions + 1 scenario, no topic filter` : `🔒 Unlocks at ${fmt(Math.round(d.goal * REQ.mockUnlock))} points`}</small></button>
@@ -239,6 +241,7 @@
           <div><b>🎙️ +${BONUS.record}</b>Record your answer</div>
           <div><b>✍️ +${BONUS.notes}</b>Write it in your own words</div>
           <div><b>🗺️ +${BONUS.scenarioFirst}</b>Complete a scenario</div>
+          <div><b>🧭 +${BONUS.drill}</b>Each correct visual drill (up to ${BONUS.drillDailyCap} a day)</div>
           <div><b>🛫 +${BONUS.session}</b>Finish a flight of 5+ questions</div>
           <div><b>📅 +${BONUS.dailyPractice}</b>Practice on a new day</div>
         </div>
@@ -299,6 +302,67 @@
           <p class="faint">${esc(s.route)} · ${s.steps.length} questions</p>
           <div class="row"><button class="btn" data-act="scenario" data-mid="${mid}" data-sid="${s.id}">${m.scen[s.id] ? 'Fly it again' : 'Start scenario'}</button></div>
         </article>`).join('')}</div>`;
+  }
+
+  // ---------- visual drills
+  let drill = null;
+  const OUT_LOUD = new Set(['plate', 'sixpack', 'holding']);
+
+  function viewDrills(mid) {
+    const d = CTP.modules[mid], ds = Store.drillStats(mid);
+    const types = Drills.FOR_MODULE[mid] || [];
+    app.innerHTML = `
+      <a class="back" href="#/m/${mid}">← ${esc(d.name)}</a>
+      <div class="page-title"><p class="eyebrow" style="color:#ffd98f">${d.code} · Visual drills</p><h1>Read it, then say it</h1>
+        <p>Examiners love to hand you a chart, a plate, or a picture of the panel. Every drill is drawn fresh each time, so you can't run out.</p></div>
+      <p class="tip" style="margin-bottom:16px">🗺️ Charts and plates here are drawn practice versions, not real FAA charts. Use them to build the habit, then practice on current charts with your CFI. +${BONUS.drill} points per correct answer, up to ${BONUS.drillDailyCap} a day (${ds.today} earned today).</p>
+      <div class="grid grid-2 drill-list">
+        <a class="card drill-tile mix" href="#/m/${mid}/drills/mix"><span class="t-icon">🎲</span><div><strong>Mixed drills</strong><small>A random mix of everything below, like an examiner flipping through pictures</small></div></a>
+        ${types.map(k => { const t = Drills.TYPES[k], s = ds.stats[k]; return `
+        <a class="card drill-tile" href="#/m/${mid}/drills/${k}"><span class="t-icon">${t.icon}</span><div><strong>${esc(t.name)}</strong><small>${esc(t.desc)}</small>
+          ${s ? `<small class="faint">${s.c} of ${s.n} correct (${pct(s.c / s.n)}%)</small>` : ''}</div></a>`; }).join('')}
+      </div>`;
+  }
+
+  function newDrill() {
+    const pool = Drills.FOR_MODULE[drill.mid];
+    const type = drill.type === 'mix' ? pick(pool) : drill.type;
+    drill.p = Drills.make(type);
+    drill.picked = null;
+    drill.said = !OUT_LOUD.has(type);
+  }
+
+  function viewDrill(mid, type) {
+    if (type !== 'mix' && !(Drills.FOR_MODULE[mid] || []).includes(type)) { location.hash = `#/m/${mid}/drills`; return; }
+    if (!drill || drill.mid !== mid || drill.type !== type) { drill = { mid, type, n: 0, c: 0, streak: 0, pts: 0 }; newDrill(); }
+    renderDrill();
+  }
+
+  function renderDrill() {
+    const { mid, p } = drill, d = CTP.modules[mid], t = Drills.TYPES[p.type];
+    const answered = drill.picked !== null;
+    const ok = answered && drill.picked === p.answer;
+    const choices = !drill.said ? `
+        <div class="say-first"><p>🎙️ <strong>Say it out loud first.</strong> Brief what you see like you're talking to the examiner, then check yourself.</p>
+        <button class="btn" data-act="drill-said">I've said it. Show the choices</button></div>` : `
+        <div class="choices" role="group" aria-label="Answer choices">${p.choices.map((c, i) => `
+          <button class="choice ${answered ? (i === p.answer ? 'right' : i === drill.picked ? 'wrong' : 'dim') : ''}" data-act="drill-pick" data-i="${i}" ${answered ? 'disabled' : ''}>${esc(c)}</button>`).join('')}</div>`;
+    app.innerHTML = `
+      <a class="back" href="#/m/${mid}/drills">← Visual drills</a>
+      <div class="strip drill-strip"><span>${d.code} · ${t.icon} ${esc(drill.type === 'mix' ? 'Mixed drills' : t.name)}</span><span class="spacer"></span><span>${drill.c}/${drill.n} correct</span>${drill.streak >= 3 ? `<span>🔥 ${drill.streak} in a row</span>` : ''}<span>+${drill.pts} pts</span></div>
+      <section class="card drill-card">
+        ${drill.type === 'mix' ? `<p class="eyebrow">${t.icon} ${esc(t.name)}</p>` : ''}
+        <div class="drill-visual">${answered && p.after ? p.after : p.visual}</div>
+        <h2 class="drill-q">${esc(p.prompt)}</h2>
+        ${choices}
+        ${answered ? `
+        <div class="drill-result ${ok ? 'ok' : 'miss'}" role="status">
+          <strong>${ok ? '✓ Correct.' : '✗ Not quite.'}</strong> ${esc(p.explain)}
+        </div>
+        ${p.after ? '<p class="faint">The picture above now shows the answer.</p>' : ''}
+        <div class="row"><button class="btn" data-act="drill-next" autofocus>Next drill →</button><a class="btn ghost" href="#/m/${mid}/drills">Done</a></div>` : ''}
+      </section>`;
+    if (answered) { const nb = $('[data-act="drill-next"]'); if (nb) nb.focus({ preventScroll: true }); }
   }
 
   // ---------- sign-off certificate
@@ -774,6 +838,18 @@
 
   // ---------- actions (event delegation)
   const ACTIONS = {
+    'drill-said'() { drill.said = true; renderDrill(); },
+    'drill-pick'(b) {
+      if (!drill || drill.picked !== null) return;
+      drill.picked = Number(b.dataset.i);
+      const ok = drill.picked === drill.p.answer;
+      drill.n++; if (ok) { drill.c++; drill.streak++; } else drill.streak = 0;
+      const pts = Store.drill(drill.mid, drill.p.type, ok);
+      drill.pts += pts;
+      if (ok && drill.streak > 0 && drill.streak % 5 === 0) celebrate();
+      renderDrill();
+    },
+    'drill-next'() { newDrill(); renderDrill(); window.scrollTo(0, 0); },
     async rec() {
       if (Voice.Rec.active) { await stopRecording(); renderSession(); return; }
       try { await Voice.Rec.start(); renderSession(); }
