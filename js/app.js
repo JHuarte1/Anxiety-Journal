@@ -179,6 +179,7 @@
         weak.map(t => `<li><strong>${esc(t.t)}</strong>${t.needs ? `: ${t.needs} question${t.needs > 1 ? 's' : ''} rated "Needs work"` : ': scores are low'}${t.refs.length ? `<br><span class="ref">📖 ${t.refs.map(esc).join(' · ')}</span>` : ''}</li>`).join('') + '</ul>';
     }
     if (uncovered.length) html += `<p class="faint" style="margin-top:10px">Not practiced enough yet: ${uncovered.map(esc).join(', ')}.</p>`;
+    if (st.weakDrills.length) html += `<p style="margin-top:10px"><strong>Visuals to review:</strong> ${st.weakDrills.map(k => `<a href="#/m/${st.def.id}/drills/${k}">${esc(Drills.TYPES[k].name)}</a>`).join(', ')}. Review them in the FAA Chart User's Guide, the AIM, or the Instrument Flying Handbook, then try again.</p>`;
     return html;
   }
 
@@ -316,11 +317,12 @@
       <div class="page-title"><p class="eyebrow" style="color:#ffd98f">${d.code} · Visual drills</p><h1>Read it, then say it</h1>
         <p>Examiners love to hand you a chart, a plate, or a picture of the panel. Every drill is drawn fresh each time, so you can't run out.</p></div>
       <p class="tip" style="margin-bottom:16px">🗺️ Charts and plates here are drawn practice versions, not real FAA charts. Use them to build the habit, then practice on current charts with your CFI. +${BONUS.drill} points per correct answer, up to ${BONUS.drillDailyCap} a day (${ds.today} earned today).</p>
+      ${(() => { const r = Store.status(mid).reqs.find(x => x.key === 'drills'); return `<section class="card"><div class="row"><h2 style="margin:0">${r.ok ? '✓ ' : ''}Sign-off: read the visuals</h2></div><p class="faint" style="margin:6px 0 10px">Get every drill type right ${Store.REQ.drillEach} times, and score ${Math.round(Store.REQ.drillPass * 100)}% or better on your last ${Store.REQ.drillRecent} answers.</p><p style="margin:0 0 8px">${esc(r.detail)}</p><div class="bar ${r.ok ? 'ok' : ''}"><span style="width:${pct(r.pct)}%"></span></div></section>`; })()}
       <div class="grid grid-2 drill-list">
         <a class="card drill-tile mix" href="#/m/${mid}/drills/mix"><span class="t-icon">🎲</span><div><strong>Mixed drills</strong><small>A random mix of everything below, like an examiner flipping through pictures</small></div></a>
         ${types.map(k => { const t = Drills.TYPES[k], s = ds.stats[k]; return `
         <a class="card drill-tile" href="#/m/${mid}/drills/${k}"><span class="t-icon">${t.icon}</span><div><strong>${esc(t.name)}</strong><small>${esc(t.desc)}</small>
-          ${s ? `<small class="faint">${s.c} of ${s.n} correct (${pct(s.c / s.n)}%)</small>` : ''}</div></a>`; }).join('')}
+          ${s ? `<small class="faint">${s.c} of ${s.n} correct (${pct(s.c / s.n)}%)${s.c >= Store.REQ.drillEach ? ' ✓' : ` · ${Store.REQ.drillEach - s.c} more for sign-off`}</small>` : `<small class="faint">0 of ${Store.REQ.drillEach} for sign-off</small>`}</div></a>`; }).join('')}
       </div>`;
   }
 

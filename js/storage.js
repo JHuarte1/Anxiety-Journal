@@ -12,7 +12,10 @@
     mockSize: 25,        // questions in the Mock Oral (plus one scenario)
     mockPass: 0.8,       // 80% rated "Mostly" or better
     mockUnlock: 0.75,    // Mock Oral unlocks at 75% of the point goal
-    refresherDays: 14
+    refresherDays: 14,
+    drillEach: 3,        // get every visual drill type right at least 3 times
+    drillRecent: 30,     // and score 80%+ on the last 30 drill answers
+    drillPass: 0.8
   };
 
   const RATING = {
@@ -135,6 +138,7 @@
     const dr = m.drills || (m.drills = { stats: {}, day: null, today: 0 });
     const st = dr.stats[type] || (dr.stats[type] = { n: 0, c: 0 });
     st.n++; if (correct) st.c++;
+    dr.recent = (dr.recent || []).concat(correct ? 1 : 0).slice(-REQ.drillRecent);
     const t = today();
     if (dr.day !== t) { dr.day = t; dr.today = 0; }
     let pts = 0;
@@ -194,6 +198,15 @@
     const bestMock = m.mock.reduce((b, x) => Math.max(b, x.pct), 0);
     const mockPassed = m.mock.some(x => x.pass);
     const ptsPct = Math.min(1, m.points / def.goal);
+    const dTypes = (window.Drills && Drills.FOR_MODULE[mid]) || [];
+    const dr = m.drills || { stats: {}, recent: [] };
+    const recent = dr.recent || [];
+    const dRecentPct = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0;
+    const dTypesDone = dTypes.filter(k => (dr.stats[k] || {}).c >= REQ.drillEach).length;
+    const dEachPct = dTypes.length ? dTypes.reduce((a, k) => a + Math.min(1, ((dr.stats[k] || {}).c || 0) / REQ.drillEach), 0) / dTypes.length : 1;
+    const dRecentOk = recent.length >= REQ.drillRecent && dRecentPct >= REQ.drillPass;
+    const drillsOk = dTypesDone === dTypes.length && dRecentOk;
+    const weakDrills = dTypes.filter(k => { const x = dr.stats[k]; return x && x.n >= 5 && x.c / x.n < 0.7; });
 
     const reqs = [
       { key: 'points', label: `Earn ${def.goal.toLocaleString()} points`, ok: m.points >= def.goal,
@@ -207,7 +220,10 @@
         detail: `${scenDone} of ${def.scenarios.length} scenarios`, pct: scenDone / def.scenarios.length },
       { key: 'mock', label: 'Pass the Mock Oral', ok: mockPassed,
         detail: mockPassed ? `Passed (best ${Math.round(bestMock * 100)}%)` : (m.mock.length ? `Best so far ${Math.round(bestMock * 100)}%. Need 80% "Mostly" or better` : `Unlocks at ${Math.round(def.goal * REQ.mockUnlock).toLocaleString()} points. Need 80% "Mostly" or better`),
-        pct: mockPassed ? 1 : Math.min(0.99, bestMock / REQ.mockPass) }
+        pct: mockPassed ? 1 : Math.min(0.99, bestMock / REQ.mockPass) },
+      { key: 'drills', label: 'Read the visuals', ok: drillsOk,
+        detail: `${dTypesDone} of ${dTypes.length} drill types right ${REQ.drillEach}+ times. Last ${REQ.drillRecent} answers: ${recent.length < REQ.drillRecent ? `${recent.length} so far` : `${Math.round(dRecentPct * 100)}%`} (need ${Math.round(REQ.drillPass * 100)}%)`,
+        pct: drillsOk ? 1 : Math.min(0.99, (dEachPct + Math.min(1, recent.length / REQ.drillRecent) * Math.min(1, dRecentPct / REQ.drillPass)) / 2) }
     ];
     const ready = reqs.every(r => r.ok);
     const readiness = reqs.reduce((s, r) => s + r.pct, 0) / reqs.length;
@@ -216,7 +232,7 @@
     if (ready) rank = { name: 'Checkride Ready', badge: '🏅' };
 
     return {
-      def, m, topics, topicStats, mastered, masteryNeed, scenDone, mockPassed, bestMock, reqs, ready, readiness, rank,
+      def, m, topics, topicStats, weakDrills, mastered, masteryNeed, scenDone, mockPassed, bestMock, reqs, ready, readiness, rank,
       mockUnlocked: m.points >= def.goal * REQ.mockUnlock,
       refresher: ready && daysSince(m.last) >= REQ.refresherDays,
       practiced: Object.keys(m.q).filter(id => qs.some(q => q.id === id)).length

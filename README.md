@@ -40,13 +40,14 @@ Plates, holds, and instrument failures ask you to **say your answer out loud fir
 
 Rating points count once per question per day, so points can't be farmed.
 
-A module shows **HOLD SHORT: not ready yet** until all five requirements are met. That status means: go back to your study materials and your CFI. When all five are met it raises the gold **READY FOR CHECKRIDE** flag and unlocks a printable confidence sign-off:
+A module shows **HOLD SHORT: not ready yet** until all six requirements are met. That status means: go back to your study materials and your CFI. When all six are met it raises the gold **READY FOR CHECKRIDE** flag and unlocks a printable confidence sign-off:
 
 1. Reach the point goal (PPL 2,500 · IR 2,200 · CPL 2,000 · CFI 3,000)
 2. Practice at least 80% of the questions in every topic
 3. Master 75% of the bank ("Nailed it" on two different days)
 4. Complete every checkride scenario
 5. Pass the Mock Oral (25 random questions + 1 scenario, at least 80% rated "Mostly" or better). It unlocks at 75% of the point goal.
+6. Read the visuals: get every visual drill type right at least 3 times, and score 80% or better on your last 30 drill answers
 
 The sign-off is a personal confidence milestone, **not an FAA endorsement**.
 
