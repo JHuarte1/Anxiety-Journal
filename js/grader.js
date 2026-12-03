@@ -42,7 +42,8 @@
     [/\babove ground level\b/g, 'agl'], [/\bmean sea level\b/g, 'msl'], [/\bnautical miles?\b/g, 'nm'], [/\bstatute miles?\b/g, 'sm'],
     [/\bhalf an hour\b/g, '30 min'], [/\b(an|one|a single) hours?\b/g, '1 hr'],
     [/\bknots?\b/g, 'kt'], [/\bkts\b/g, 'kt'], [/\bfeet\b|\bfoot\b|\bft\b/g, 'ft'], [/\bminutes?\b|\bmins?\b/g, 'min'], [/\bhours?\b|\bhrs?\b/g, 'hr'],
-    [/\bseconds?\b|\bsecs?\b/g, 'sec'], [/\bdegrees?\b|°/g, 'deg'], [/\bpercent\b|%/g, ' pct'], [/\bcalendar months?\b/g, 'calmonth'],
+    [/\bseconds?\b|\bsecs?\b/g, 'sec'], [/\bdegrees?\b|°/g, ' deg '], [/\bfahrenheit\b/g, 'f'], [/\bcelsius\b|\bcentigrade\b/g, 'c'], [/\bgs\b|\bg s\b|\bg forces?\b|\bg loads?\b/g, 'g'], [/\btemperatures?\b|\btemps\b/g, 'temp'],
+    [/\b152\b/g, '500 1000 2000'], [/\b1000 1000 1 sm\b/g, '1000 1000 1 sm'], [/\bpercent\b|%/g, ' pct'], [/\bcalendar months?\b/g, 'calmonth'],
     [/\bair traffic control\b/g, 'atc'], [/\bflight instructor\b|\bcertificated flight instructor\b/g, 'cfi'], [/\bdesignated pilot examiner\b/g, 'dpe'],
     [/\bairworthiness directives?\b/g, 'ad'], [/\bminimum equipment list\b/g, 'mel'], [/\bpilot.s operating handbook\b/g, 'poh'],
     [/\bdecision altitude\b/g, 'da'], [/\bdecision height\b/g, 'dh'], [/\bminimum descent altitude\b/g, 'mda'], [/\bmissed approach point\b/g, 'map'],
@@ -61,6 +62,7 @@
     [/\bvisual approach slope indicator\b/g, 'vasi'], [/\bprecision approach path indicator\b/g, 'papi'],
     [/\bspecial vfr\b/g, 'svfr'], [/\bflight review\b|\bbfr\b/g, 'flightreview'], [/\binstrument proficiency check\b/g, 'ipc'],
     [/\bsunset\b/g, 'sunset'], [/\bsunrise\b/g, 'sunrise'], [/\ba half\b|\bhalf\b/g, 'half'],
+    [/\bft per min\b|\bft a min\b|\bft min\b/g, 'fpm'], [/\bkias\b|\bkt indicated\b|\bktas\b/g, 'kt'], [/\bft per nm\b/g, 'ftpernm'],
     [/\bads\b/g, 'ad'], [/\bvors\b/g, 'vor'], [/\bnotam s\b/g, 'notam'], [/\bblood alcohol\b|\bbac\b/g, 'bac'],
     [/\bcannot\b|\bcan'?t\b/g, 'not'], [/\bdon'?t\b|\bdoesn'?t\b|\bwon'?t\b|\bisn'?t\b|\baren'?t\b|\bnever\b/g, 'not'],
     [/\bmust\b|\brequired?\b|\brequires\b|\bneeds?\b|\bhave to\b|\bhas to\b/g, 'require']
@@ -86,7 +88,7 @@
 
   const STOP = new Set(('a an the and or of to in on at for by with from is are be been being it its this that these those as into than then there their your you my me we our i ' +
     'if so do does did can could would should will shall may might also any each every all some such about per when what which who whom how up out over under ' +
-    'only just not no yes plus via etc e g i e use using used get got make made keep go going have has had let lets like say said am was were').split(' '));
+    'only just not no yes plus via etc i use using used get got make made keep go going have has had let lets like say said am was were').split(' '));
   STOP.delete('not'); // handled separately below
 
   function stem(w) {
