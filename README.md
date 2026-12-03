@@ -1,7 +1,7 @@
-# Clear to Pass ✈️
+# Cleared to Pass ✈️
 
 A calm practice space for pilots getting ready for the **oral portion of their checkride**.
-You've done the work. Clear to Pass helps you practice *saying it* so you walk in confident.
+You've done the work. Cleared to Pass helps you practice *saying it* so you walk in confident.
 
 ## How it works
 

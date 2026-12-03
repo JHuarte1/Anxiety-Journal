@@ -245,7 +245,7 @@
   function importData(text) {
     const obj = JSON.parse(text);
     const data = obj && obj.app === 'clear-to-pass' ? obj.data : obj;
-    if (!data || typeof data !== 'object' || !data.modules) throw new Error('This file doesn\'t look like a Clear to Pass backup.');
+    if (!data || typeof data !== 'object' || !data.modules) throw new Error('This file doesn\'t look like a Cleared to Pass backup.');
     localStorage.setItem(KEY, JSON.stringify(data));
     S = load();
   }

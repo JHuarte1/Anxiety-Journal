@@ -1,4 +1,4 @@
-// Clear to Pass: views, practice sessions, and navigation.
+// Cleared to Pass: views, practice sessions, and navigation.
 (function () {
   'use strict';
 
@@ -164,7 +164,7 @@
       </section>
       <section class="banner hold">
         <h2><span class="sign-hold">HOLD SHORT</span> means back to the books</h2>
-        <p>Clear to Pass helps you <strong>say</strong> what you already know. It doesn't replace studying. If a module shows <strong>Hold Short</strong>, you aren't checkride ready yet. Go back to your study materials, ground school, and your CFI first, then come back here to practice.</p>
+        <p>Cleared to Pass helps you <strong>say</strong> what you already know. It doesn't replace studying. If a module shows <strong>Hold Short</strong>, you aren't checkride ready yet. Go back to your study materials, ground school, and your CFI first, then come back here to practice.</p>
       </section>`;
   }
 
@@ -387,14 +387,14 @@
       <a class="back no-print" href="#/m/${mid}">← ${esc(d.name)}</a>
       <div class="cert">
         <div class="wings" aria-hidden="true">🪽 ✈️ 🪽</div>
-        <p class="eyebrow" style="color:#b0821f">Clear to Pass · Confidence Sign-off</p>
+        <p class="eyebrow" style="color:#b0821f">Cleared to Pass · Confidence Sign-off</p>
         <h1>${esc(d.name)} Oral Readiness</h1>
         <p>This recognizes that</p>
         <div class="name">${esc(name)}</div>
         <p>has practiced the ${esc(d.name)} oral exam out loud, mastered ${st.mastered} of ${d.questions.length} questions,<br>flown all ${d.scenarios.length} checkride scenarios, and passed a full Mock Oral.<br><strong>The knowledge is there, along with the confidence to share it.</strong></p>
         <div class="cert-stats"><span>POINTS ${fmt(st.m.points)}</span><span>MOCK ORAL ${pct(st.bestMock)}%</span><span>PRACTICE ${hours} HRS</span><span>${esc(fmtDate(st.m.readyOn || Store.today()))}</span></div>
         <div class="cleared">Cleared for the oral</div>
-        <div class="sig"><div>${esc(name)}, Pilot</div><div>Clear to Pass</div></div>
+        <div class="sig"><div>${esc(name)}, Pilot</div><div>Cleared to Pass</div></div>
         <p class="disclaimer">This is a personal confidence milestone, not an FAA endorsement. Your practical test endorsement under 14 CFR 61.39 comes from your authorized instructor.</p>
       </div>
       <div class="row no-print"><button class="btn gold" data-act="print">Print or save as PDF</button>${S.profile.name ? '' : '<a class="btn ghost" href="#/settings">Add your name</a>'}</div>`;
@@ -436,8 +436,8 @@
         <div class="row" style="margin-top:12px"><button class="btn ghost" data-act="clear-audio">Delete all voice recordings</button><button class="btn ghost" data-act="reset-all">Erase everything</button></div>
       </section>
       <section class="card">
-        <h2>About Clear to Pass</h2>
-        <p>Clear to Pass is a confidence tool for practicing oral exam answers out loud. It doesn't replace your study materials, ground school, or your instructor. Answers are written from the FARs, AIM, and FAA handbooks, but regulations change, so verify against current official sources. The sign-off is a personal milestone, not an FAA endorsement.</p>
+        <h2>About Cleared to Pass</h2>
+        <p>Cleared to Pass is a confidence tool for practicing oral exam answers out loud. It doesn't replace your study materials, ground school, or your instructor. Answers are written from the FARs, AIM, and FAA handbooks, but regulations change, so verify against current official sources. The sign-off is a personal milestone, not an FAA endorsement.</p>
       </section>`;
     document.querySelectorAll('input[name="theme"]').forEach(r => r.addEventListener('change', () => { S.settings.theme = r.value; Store.save(); applyTheme(); }));
     $('#autorec').addEventListener('change', e => { S.settings.autoRec = e.target.checked; Store.save(); });
@@ -925,7 +925,7 @@
       const blob = new Blob([Store.exportData()], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `clear-to-pass-backup-${Store.today()}.json`;
+      a.download = `cleared-to-pass-backup-${Store.today()}.json`;
       document.body.appendChild(a);
       a.click();
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
