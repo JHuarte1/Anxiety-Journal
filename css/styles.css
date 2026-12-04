@@ -662,7 +662,7 @@ main.enter .grid > *:nth-child(n+5) { animation-delay: .26s; }
 }
 
 /* ============================================================
-   Focused home: goal dashboard, onboarding, how-it-works art, takeoff
+   Focused home: goal dashboard, onboarding, how it works, departure
    ============================================================ */
 .home-hero { padding-bottom: 18px; }
 .home-hero h1 { font-size: clamp(1.9rem, 5.2vw, 3.1rem); }
@@ -748,40 +748,14 @@ main.enter .grid > *:nth-child(n+5) { animation-delay: .26s; }
 .how-flow { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); counter-reset: none; }
 .how-flow li { position: relative; background: var(--track); border-radius: 16px; padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 4px; }
 .how-flow li:not(:last-child)::after {
-  content: '→'; position: absolute; right: -13px; top: 58px; z-index: 1; width: 22px; height: 22px; border-radius: 50%;
+  content: '→'; position: absolute; right: -13px; top: 50%; margin-top: -11px; z-index: 1; width: 22px; height: 22px; border-radius: 50%;
   display: grid; place-items: center; font-size: .8rem; font-weight: 800; background: var(--card-solid); color: var(--accent); box-shadow: var(--shadow);
 }
-.how-art { background: var(--card-solid); border-radius: 12px; padding: 8px; margin-bottom: 8px; }
-.how-art svg { display: block; width: 100%; height: auto; max-height: 96px; }
-.how-n { width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: #fff; font-size: .78rem; font-weight: 800; display: grid; place-items: center; }
-.how-flow strong { font-size: 1rem; }
-.how-flow small { color: var(--ink-soft); font-size: .86rem; line-height: 1.4; }
-.il-card { fill: var(--track); }
-.il-line { fill: var(--primary); opacity: .8; }
-.il-line.soft { opacity: .35; }
-.il-gold, .il-badge { fill: var(--accent); }
-.il-q { fill: #1c1405; font: 800 17px var(--font); }
-.il-dial { fill: var(--track); }
-.il-tick { stroke: var(--ink-faint); stroke-width: 2; stroke-linecap: round; }
-.il-arc { fill: none; stroke: var(--accent); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 100; animation: ilarc 4s linear infinite; }
-@keyframes ilarc { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
-.il-needle { stroke: var(--primary); stroke-width: 3; stroke-linecap: round; transform-origin: 60px 44px; animation: ilneedle 4s linear infinite; }
-@keyframes ilneedle { to { transform: rotate(360deg); } }
-.il-hub { fill: var(--primary); }
-.il-mic { fill: var(--primary); }
-.il-stroke { fill: none; stroke: var(--primary); stroke-width: 3.5; stroke-linecap: round; }
-.il-wave { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; animation: ilwave 1.6s ease-in-out infinite; }
-.il-wave.w2 { animation-delay: .3s; }
-@keyframes ilwave { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
-.il-ok { fill: var(--ok); }
-.il-miss { fill: var(--hold); opacity: .85; }
-.il-mark { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.il-mark.big { stroke: #1c1405; stroke-width: 3.5; }
-.il-spk { fill: var(--primary); }
-.il-bob { animation: ilbob 2.4s ease-in-out infinite; }
-@keyframes ilbob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-.il-pop { transform-origin: 96px 28px; animation: ilpop 2.6s ease-in-out infinite; }
-@keyframes ilpop { 0%, 70%, 100% { transform: scale(1); } 80% { transform: scale(1.12); } }
+.how-n { width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: #fff; font-size: .82rem; font-weight: 800; display: grid; place-items: center; margin-bottom: 8px; box-shadow: 0 4px 10px rgba(29, 78, 216, .25); }
+.how-flow strong { font-size: 1.02rem; }
+.how-flow small { color: var(--ink-soft); font-size: .88rem; line-height: 1.45; }
+.how-flow li { transition: transform .25s var(--ease), box-shadow .25s var(--ease); }
+.how-flow li:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
 .banner.compact { padding: 16px 20px; }
 .banner.compact h2 { font-size: 1.1rem; }
 .banner.compact p { margin-bottom: 0; }
@@ -808,50 +782,13 @@ main.enter .grid > *:nth-child(n+5) { animation-delay: .26s; }
 .goal-grid.small .goal-card { padding: 10px 12px; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 
-/* Takeoff */
-.takeoff {
-  position: fixed; inset: 0; z-index: 200; overflow: hidden; pointer-events: all;
-  background: linear-gradient(180deg, #0b1a36 0%, #1d3b6e 50%, #5b7fb6 82%, #e8b98a 100%);
-  animation: fadein .2s ease both; transition: opacity .6s ease;
-}
-.takeoff.out { opacity: 0; }
-.to-glow { position: absolute; left: 50%; bottom: 14%; width: 70vmax; height: 70vmax; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle, rgba(255, 205, 140, .45), transparent 60%); }
-.to-cloud { position: absolute; height: 46px; border-radius: 50px; background: rgba(255,255,255,.55); filter: blur(10px); animation: cloudpass 1.5s cubic-bezier(.5,0,.75,.4) both; }
-.to-cloud.c1 { top: 12%; width: 260px; animation-delay: .25s; }
-.to-cloud.c2 { top: 30%; width: 180px; animation-delay: .55s; }
-.to-cloud.c3 { top: 48%; width: 320px; animation-delay: .8s; opacity: .7; }
-@keyframes cloudpass { from { transform: translateX(110vw); } to { transform: translateX(-60vw) translateY(40vh); } }
-.to-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 24%; background: linear-gradient(180deg, #2a3a52, #121b2a); animation: groundsink 1.5s cubic-bezier(.6,0,.9,.5) both; }
-@keyframes groundsink { 0%, 45% { transform: none; } 100% { transform: translateY(105%); } }
-.to-runway { position: absolute; left: 0; right: 0; top: 16%; height: 34%; background: #3b475a; border-top: 2px solid #c8ced8; border-bottom: 2px solid #c8ced8; overflow: hidden; }
-.to-center, .to-edge { position: absolute; left: 0; width: 600vw; }
-.to-center { top: 46%; height: 5px; background: repeating-linear-gradient(90deg, #f3f5f8 0 60px, transparent 60px 130px); animation: rollway 1.5s cubic-bezier(.55,0,1,.45) both; }
-.to-edge { top: -1px; bottom: -1px; height: auto; background:
-  radial-gradient(circle, #ffe6a8 0 3px, transparent 4px) 0 0 / 90px 100% repeat-x;
-  -webkit-mask: linear-gradient(#000 0 8px, transparent 8px calc(100% - 8px), #000 calc(100% - 8px));
-          mask: linear-gradient(#000 0 8px, transparent 8px calc(100% - 8px), #000 calc(100% - 8px));
-  animation: rollway 1.5s cubic-bezier(.55,0,1,.45) both; }
-@keyframes rollway { to { transform: translateX(-420vw); } }
-.to-plane { position: absolute; left: 6%; bottom: 14%; width: min(260px, 52vw); transform-origin: 25% 70%; animation: climb 1.5s cubic-bezier(.45,0,.35,1) both; filter: drop-shadow(0 10px 18px rgba(0,0,0,.35)); }
-.to-plane svg { display: block; width: 100%; height: auto; }
-@keyframes climb {
-  0% { transform: translateX(-30vw); }
-  42% { transform: translateX(18vw) rotate(0deg); }
-  58% { transform: translateX(28vw) translateY(-3vh) rotate(-9deg); }
-  100% { transform: translateX(78vw) translateY(-78vh) rotate(-15deg) scale(.75); }
-}
-.p-body { fill: #f5f7fb; }
-.p-fin, .p-stripe { fill: #d1952a; }
-.p-stab { fill: #c4cedd; }
-.p-wing { fill: #b9c4d6; }
-.p-glass, .p-wins circle { fill: #1b2c4e; }
-.to-text { position: absolute; top: 34%; left: 0; right: 0; margin: 0; text-align: center; }
-.to-text span {
-  display: inline-block; color: #fff; font-weight: 800; letter-spacing: .32em; text-transform: uppercase; font-size: clamp(.95rem, 3vw, 1.45rem);
-  padding: 10px 18px; border: 1px solid rgba(255,255,255,.35); border-radius: 10px; background: rgba(8,18,40,.35); backdrop-filter: blur(6px);
-  animation: totext 1.5s ease both;
-}
-@keyframes totext { 0% { opacity: 0; transform: translateY(12px); } 22%, 72% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-10px); } }
+/* Clean departure into a practice flight */
+body.departing main { animation: depart .36s var(--ease) both; }
+body.departing .onboard { animation: depart-fade .36s ease both; }
+@keyframes depart { to { opacity: 0; transform: translateY(-12px) scale(.985); filter: blur(2px); } }
+@keyframes depart-fade { to { opacity: 0; } }
+.btn.launch { transform: scale(.98); }
+.continue-btn.launch .cb-plane svg { transform: translateX(46px) rotate(90deg); opacity: 0; transition: transform .35s var(--ease), opacity .3s ease; }
 
 @media (max-width: 760px) {
   .how-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -876,7 +813,7 @@ main.enter .grid > *:nth-child(n+5) { animation-delay: .26s; }
 @media (prefers-reduced-motion: reduce) {
   .cloud, .box-dot, .flyby, .confetti, .rec-btn.recording, main.enter *, .mic i, .listen-btn .eq i, .about-mark,
   .bar > span, .meter > span, .grade-badge, .keypoints li, .modal, .modal-back, .choice,
-  .ring-fill, .mock-bar > span, .continue-btn::after, .how-flow *, .goal-card .goal-check { animation: none !important; }
+  .ring-fill, .mock-bar > span, .continue-btn::after, .goal-card .goal-check { animation: none !important; }
   .flyby, .confetti { display: none; }
   * { transition: none !important; }
 }

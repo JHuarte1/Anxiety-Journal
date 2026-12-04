@@ -143,32 +143,18 @@
   const unlockedIds = () => (goalId() ? unlocksFor(goalId()) : []);
   const isUnlocked = mid => unlockedIds().includes(mid);
 
-  // Side view of a small jet for the takeoff animation.
-  const SIDE_PLANE = `<svg viewBox="0 0 160 60" aria-hidden="true">
-    <path class="p-stab" d="M10 30 L1 26 L1 34 L16 34 Z"/>
-    <path class="p-fin" d="M17 26 L8 5 L22 5 L42 23 Z"/>
-    <path class="p-body" d="M14 30 C14 25 22 23 34 23 L118 23 C134 23 148 26 157 31 C148 35 134 37 118 37 L34 37 C22 37 14 35 14 30 Z"/>
-    <rect class="p-stripe" x="30" y="32" width="96" height="2" rx="1"/>
-    <path class="p-glass" d="M137 25.5 L148 28.5 L146 31 L135 29.5 Z"/>
-    <g class="p-wins">${[46, 56, 66, 76, 86, 96, 106, 116].map(x => `<circle cx="${x}" cy="28" r="1.8"/>`).join('')}</g>
-    <path class="p-wing" d="M64 31 L100 31 L86 47 L73 47 Z"/>
-  </svg>`;
-
-  // The takeoff: the jet rolls, rotates, and climbs out, and the next screen appears underneath.
-  function takeoff(done) {
+  // Clean departure: the current screen lifts away and the next one rises in.
+  function depart(done, btn) {
     const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced) return done();
-    const el = document.createElement('div');
-    el.className = 'takeoff';
-    el.setAttribute('aria-hidden', 'true');
-    el.innerHTML = `<div class="to-glow"></div><div class="to-cloud c1"></div><div class="to-cloud c2"></div><div class="to-cloud c3"></div>
-      <div class="to-ground"><div class="to-runway"><div class="to-center"></div><div class="to-edge"></div></div></div>
-      <div class="to-plane">${SIDE_PLANE}</div>
-      <p class="to-text"><span>Cleared for takeoff</span></p>`;
-    document.body.appendChild(el);
-    setTimeout(done, 1500);
-    setTimeout(() => el.classList.add('out'), 1560);
-    setTimeout(() => el.remove(), 2200);
+    if (btn) btn.classList.add('launch');
+    document.body.classList.add('departing');
+    setTimeout(() => {
+      document.body.classList.remove('departing');
+      done();
+      window.scrollTo(0, 0);
+      animateIn();
+    }, 360);
   }
 
   function ringSvg(p) {
@@ -197,14 +183,10 @@
   }
 
   const HOW = [
-    { title: 'Hear the question', text: 'An examiner-style question, just like the real oral.',
-      svg: `<svg viewBox="0 0 120 84" aria-hidden="true"><rect class="il-card" x="8" y="10" width="86" height="54" rx="10"/><path class="il-card" d="M26 62 L20 77 L42 63 Z"/><rect class="il-line" x="20" y="23" width="54" height="6" rx="3"/><rect class="il-line soft" x="20" y="35" width="42" height="6" rx="3"/><rect class="il-line soft" x="20" y="47" width="28" height="6" rx="3"/><g class="il-bob"><circle class="il-gold" cx="98" cy="20" r="14"/><text x="98" y="26" text-anchor="middle" class="il-q">?</text></g></svg>` },
-    { title: 'Think it through', text: 'A short timer gives you a moment to gather your answer.',
-      svg: `<svg viewBox="0 0 120 84" aria-hidden="true"><circle class="il-dial" cx="60" cy="44" r="32"/>${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<line class="il-tick" x1="60" y1="16" x2="60" y2="21" transform="rotate(${a} 60 44)"/>`).join('')}<circle class="il-arc" cx="60" cy="44" r="25" pathLength="100" transform="rotate(-90 60 44)"/><line class="il-needle" x1="60" y1="44" x2="60" y2="22"/><circle class="il-hub" cx="60" cy="44" r="4"/></svg>` },
-    { title: 'Answer out loud', text: 'Say it like you would to the examiner. The mic writes it down.',
-      svg: `<svg viewBox="0 0 120 84" aria-hidden="true"><path class="il-wave w2" d="M27 14 q-13 20 0 40"/><path class="il-wave w1" d="M35 20 q-8 14 0 28"/><path class="il-wave w1" d="M85 20 q8 14 0 28"/><path class="il-wave w2" d="M93 14 q13 20 0 40"/><rect class="il-mic" x="50" y="10" width="20" height="38" rx="10"/><path class="il-stroke" d="M42 36 a18 18 0 0 0 36 0"/><line class="il-stroke" x1="60" y1="54" x2="60" y2="68"/><line class="il-stroke" x1="49" y1="70" x2="71" y2="70"/></svg>` },
-    { title: 'Get graded', text: 'See which key points you hit, then hear the simple answer.',
-      svg: `<svg viewBox="0 0 120 84" aria-hidden="true"><rect class="il-card" x="6" y="12" width="72" height="62" rx="10"/>${[28, 44, 60].map((y, i) => `<circle class="${i < 2 ? 'il-ok' : 'il-miss'}" cx="20" cy="${y}" r="6"/><path class="il-mark" d="${i < 2 ? `M17 ${y} l2.5 2.5 l4.5 -5` : `M17.5 ${y - 2.5} l5 5 M22.5 ${y - 2.5} l-5 5`}"/><rect class="il-line ${i ? 'soft' : ''}" x="31" y="${y - 3}" width="${[38, 32, 26][i]}" height="6" rx="3"/>`).join('')}<g class="il-pop"><circle class="il-badge" cx="96" cy="28" r="16"/><path class="il-mark big" d="M89 28 l5 5 l9 -10"/></g><path class="il-spk" d="M86 58 h5 l7 -6 v20 l-7 -6 h-5 z"/><path class="il-wave w1" d="M103 56 q4 6 0 12"/><path class="il-wave w2" d="M108 52 q7 10 0 20"/></svg>` }
+    { title: 'Hear the question', text: 'An examiner-style question, just like the real oral.' },
+    { title: 'Think it through', text: 'A short timer gives you a moment to gather your answer.' },
+    { title: 'Answer out loud', text: 'Say it like you would to the examiner. The mic writes it down.' },
+    { title: 'Get graded', text: 'See which key points you hit, then hear the simple answer.' }
   ];
 
   // ---------- home: a focused dashboard for the pilot's own checkride
@@ -274,7 +256,7 @@
       <section class="card how">
         <p class="eyebrow">How it works</p>
         <h2>One question at a time, out loud</h2>
-        <ol class="how-flow">${HOW.map((s, i) => `<li><div class="how-art">${s.svg}</div><span class="how-n">${i + 1}</span><strong>${s.title}</strong><small>${s.text}</small></li>`).join('')}</ol>
+        <ol class="how-flow">${HOW.map((s, i) => `<li><span class="how-n">${i + 1}</span><strong>${s.title}</strong><small>${s.text}</small></li>`).join('')}</ol>
         <p class="faint" style="margin:14px 0 0">Earn points, master each topic, fly every checkride scenario, and pass the Mock Oral to unlock your <strong>Ready for Checkride</strong> sign-off.</p>
       </section>
       <section class="banner hold compact">
@@ -399,7 +381,7 @@
       S.settings.think = Number(f.get('think'));
       S.settings.breathe = !!f.get('breathe');
       Store.save();
-      takeoff(() => startSession(mid, 'practice', { count: S.settings.count, think: S.settings.think, topics: chosen, breathe: S.settings.breathe }));
+      depart(() => startSession(mid, 'practice', { count: S.settings.count, think: S.settings.think, topics: chosen, breathe: S.settings.breathe }), e.submitter);
     });
   }
 
@@ -672,7 +654,7 @@
           S.profile.goal = choice;
           S.profile.welcomed = true;
           Store.save();
-          takeoff(() => { back.remove(); location.hash = '#/'; route(); });
+          depart(() => { back.remove(); location.hash = '#/'; route(); }, $('#w-go', back));
         };
       }
     };
@@ -1230,11 +1212,11 @@
       if (b.getAttribute('aria-disabled') === 'true') return toast(`The Mock Oral unlocks at ${fmt(Math.round(CTP.modules[mid].goal * REQ.mockUnlock))} points. Keep practicing!`);
       startSession(mid, 'mock', { breathe: Store.state.settings.breathe });
     },
-    continue() {
+    continue(b) {
       const mid = goalId(), S = Store.state;
       if (!mid) return onboarding();
       const count = S.settings.count === 'all' ? 10 : S.settings.count;
-      takeoff(() => startSession(mid, 'practice', { count, think: S.settings.think, breathe: S.settings.breathe, smart: true }));
+      depart(() => startSession(mid, 'practice', { count, think: S.settings.think, breathe: S.settings.breathe, smart: true }), b);
     },
     warmup(b) { startSession(b.dataset.mid, 'practice', { count: 10, breathe: true }); },
     scenario(b) { startSession(b.dataset.mid, 'scenario', { sid: b.dataset.sid, breathe: false }); },
