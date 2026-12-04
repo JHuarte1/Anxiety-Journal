@@ -189,6 +189,29 @@
     { title: 'Get graded', text: 'See which key points you hit, then hear the simple answer.' }
   ];
 
+  // A few interactive scenarios for the pilot's checkride, ones not flown yet first.
+  function homeScenarios(mid, st) {
+    const d = st.def, m = st.m;
+    if (!d.scenarios.length) return '';
+    const flown = s => m.scen[s.id] || 0;
+    const picks = d.scenarios.map((s, i) => [s, i]).sort((a, b) => (flown(a[0]) ? 1 : 0) - (flown(b[0]) ? 1 : 0) || a[1] - b[1]).slice(0, 3).map(x => x[0]);
+    return `<section class="home-scen">
+      <div class="home-scen-head">
+        <div><p class="eyebrow">Interactive scenarios</p><h2>Fly a realistic ${esc(d.code)} oral</h2>
+          <p>An examiner briefing, then a chain of questions where the flight changes as you go. ${st.scenDone} of ${d.scenarios.length} flown.</p></div>
+        <a class="see-all" href="#/m/${mid}/scenarios">See all ${d.scenarios.length} →</a>
+      </div>
+      <div class="home-scen-list">${picks.map(s => `
+        <article class="card scen-card">
+          <div class="row"><span class="pill ${s.difficulty === 'Deep dive' ? 'hard' : 'new'}">${esc(s.difficulty)}</span>${flown(s) ? `<span class="pill good">✓ Flown ${flown(s)}×</span>` : ''}</div>
+          <h3>${esc(s.title)}</h3>
+          <p class="faint scen-route">${esc(s.route)}</p>
+          <p class="muted scen-brief">${esc(s.brief)}</p>
+          <div class="row"><button class="btn small" data-act="scenario" data-mid="${mid}" data-sid="${s.id}">${flown(s) ? 'Fly it again' : 'Start scenario'} →</button><span class="faint">${s.steps.length} questions</span></div>
+        </article>`).join('')}</div>
+    </section>`;
+  }
+
   // ---------- home: a focused dashboard for the pilot's own checkride
   function viewHome() {
     const mid = goalId();
@@ -262,7 +285,8 @@
       <section class="banner hold compact">
         <h2><span class="sign-hold">HOLD SHORT</span> means back to the books</h2>
         <p>Cleared to Pass helps you <strong>say</strong> what you already know. If you're on Hold Short, go back to your study materials and your CFI first, then come back here to practice.</p>
-      </section>`;
+      </section>
+      ${homeScenarios(mid, st)}`;
     countUp(app);
   }
 
@@ -1219,7 +1243,7 @@
       depart(() => startSession(mid, 'practice', { count, think: S.settings.think, breathe: S.settings.breathe, smart: true }), b);
     },
     warmup(b) { startSession(b.dataset.mid, 'practice', { count: 10, breathe: true }); },
-    scenario(b) { startSession(b.dataset.mid, 'scenario', { sid: b.dataset.sid, breathe: false }); },
+    scenario(b) { depart(() => startSession(b.dataset.mid, 'scenario', { sid: b.dataset.sid, breathe: false }), b); },
     topics(b) { document.querySelectorAll('input[name="topic"]').forEach(c => { c.checked = b.dataset.on === '1'; }); },
     print() { window.print(); },
     'save-name'() {

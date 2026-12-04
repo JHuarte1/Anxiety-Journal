@@ -15,7 +15,7 @@ When a pilot creates their profile, they enter their name and **choose the check
 
 The goal can be changed any time in **Settings → Your checkride**. Progress in every checkride is kept even while it's locked.
 
-The home page is a dashboard for that one checkride: a readiness ring, points toward the goal, **how many points until the Mock Oral unlocks**, sign-off steps done, and a big **Continue practicing** button. Continue practicing glides smoothly into a flight that puts new questions and ones graded "Needs work" first. Below it, earlier unlocked checkrides are available for review, and **How it works** walks through the four steps.
+The home page is a dashboard for that one checkride: a readiness ring, points toward the goal, **how many points until the Mock Oral unlocks**, sign-off steps done, and a big **Continue practicing** button. Continue practicing glides smoothly into a flight that puts new questions and ones graded "Needs work" first. Below it, earlier unlocked checkrides are available for review, **How it works** walks through the four steps, and at the bottom three interactive scenarios for that checkride (ones not flown yet first) start with one click, with a link to see them all.
 
 ## How it works
 
