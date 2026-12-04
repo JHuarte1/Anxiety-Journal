@@ -3,9 +3,23 @@
 A calm practice space for pilots getting ready for the **oral portion of their checkride**.
 You've done the work. Cleared to Pass helps you practice *saying it* so you walk in confident.
 
+## Your checkride
+When a pilot creates their profile, they enter their name and **choose the checkride they're working toward**. That checkride and the ones before it are unlocked, and the rest stay locked to keep things focused:
+
+| Working toward | Unlocked |
+|---|---|
+| Private Pilot | PPL |
+| Instrument Rating | PPL + IR |
+| Commercial Pilot | PPL + IR + CPL |
+| Flight Instructor | PPL + IR + CPL + CFI |
+
+The goal can be changed any time in **Settings → Your checkride**. Progress in every checkride is kept even while it's locked.
+
+The home page is a dashboard for that one checkride: a readiness ring, points toward the goal, **how many points until the Mock Oral unlocks**, sign-off steps done, and a big **Continue practicing** button. Continue practicing plays a short takeoff animation and starts a flight that puts new questions and ones graded "Needs work" first. Below it, earlier unlocked checkrides are available for review, and an illustrated **How it works** walks through the four steps.
+
 ## How it works
 
-1. Pick a checkride: **Private Pilot, Instrument Rating, Commercial Pilot, or Flight Instructor (CFI)**.
+1. Start from **Continue practicing**, or set up a custom flight (question count, think time, and topics).
 2. Choose how many questions, a think time, and topics. The bank is shuffled every time, with standard and "deep dive" questions mixed together like a real oral.
 3. Read the examiner's question while a gauge-style timer counts down, then **answer out loud**. The microphone writes down what you say as you talk (or you can type instead), and you can also save a recording to play back.
 4. **The site grades every answer for you.** It checks what you said against the key points the examiner wants to hear and gives a grade: Nailed it, Mostly, or Needs work, with each key point marked ✓ or ✗.

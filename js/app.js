@@ -112,6 +112,11 @@
     window.scrollTo(0, 0);
     if (parts[0] === 'm' && CTP.modules[parts[1]]) {
       const mid = parts[1];
+      if (!isUnlocked(mid)) {
+        if (goalId()) toast(`${CTP.modules[mid].name} is locked. To open it, change your checkride in Settings.`);
+        location.hash = '#/';
+        return;
+      }
       if (parts[2] === 'practice') return viewSetup(mid);
       if (parts[2] === 'scenarios') return viewScenarios(mid);
       if (parts[2] === 'signoff') return viewSignoff(mid);
@@ -130,55 +135,153 @@
     session = null;
   }
 
-  // ---------- home
-  function moduleCard(id) {
-    const st = Store.status(id), d = st.def;
-    return `<article class="card mcard">
-      <div class="mcard-head">
-        <div class="mcard-icon" aria-hidden="true">${d.icon}</div>
-        <div><h3>${esc(d.name)}</h3><div class="code">${d.code}</div></div>
-      </div>
-      <p class="blurb">${esc(d.blurb)}</p>
-      <div class="faint">${d.questions.length} questions · ${d.scenarios.length} scenarios</div>
-      <div>${st.ready ? '<span class="flag ready">Ready for checkride</span>' : '<span class="flag hold">Hold short: not ready yet</span>'}</div>
-      <div class="fuel"><span class="fuel-label">READY</span><div class="bar"><span style="width:${pct(st.readiness)}%"></span></div><span>${pct(st.readiness)}%</span></div>
-      <div class="mini-reqs" aria-label="${st.reqs.filter(r => r.ok).length} of ${st.reqs.length} sign-off requirements met">${st.reqs.map(r => `<span class="${r.ok ? 'done' : ''}" title="${esc(r.label)}"></span>`).join('')}</div>
-      <div class="faint">${st.rank.badge} ${esc(st.rank.name)} · ${fmt(st.m.points)} / ${fmt(d.goal)} pts</div>
-      <a class="btn" href="#/m/${id}">Open ${esc(d.name)}</a>
-    </article>`;
+  // ---------- checkride goal and unlocks
+  // The pilot picks the certificate they're working toward when they create their profile.
+  // That certificate and every one before it (Private, Instrument, Commercial, CFI) are unlocked.
+  const goalId = () => (CTP.modules[Store.state.profile.goal] ? Store.state.profile.goal : null);
+  const unlocksFor = id => CTP.order.slice(0, CTP.order.indexOf(id) + 1);
+  const unlockedIds = () => (goalId() ? unlocksFor(goalId()) : []);
+  const isUnlocked = mid => unlockedIds().includes(mid);
+
+  // Side view of a small jet for the takeoff animation.
+  const SIDE_PLANE = `<svg viewBox="0 0 160 60" aria-hidden="true">
+    <path class="p-stab" d="M10 30 L1 26 L1 34 L16 34 Z"/>
+    <path class="p-fin" d="M17 26 L8 5 L22 5 L42 23 Z"/>
+    <path class="p-body" d="M14 30 C14 25 22 23 34 23 L118 23 C134 23 148 26 157 31 C148 35 134 37 118 37 L34 37 C22 37 14 35 14 30 Z"/>
+    <rect class="p-stripe" x="30" y="32" width="96" height="2" rx="1"/>
+    <path class="p-glass" d="M137 25.5 L148 28.5 L146 31 L135 29.5 Z"/>
+    <g class="p-wins">${[46, 56, 66, 76, 86, 96, 106, 116].map(x => `<circle cx="${x}" cy="28" r="1.8"/>`).join('')}</g>
+    <path class="p-wing" d="M64 31 L100 31 L86 47 L73 47 Z"/>
+  </svg>`;
+
+  // The takeoff: the jet rolls, rotates, and climbs out, and the next screen appears underneath.
+  function takeoff(done) {
+    const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return done();
+    const el = document.createElement('div');
+    el.className = 'takeoff';
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = `<div class="to-glow"></div><div class="to-cloud c1"></div><div class="to-cloud c2"></div><div class="to-cloud c3"></div>
+      <div class="to-ground"><div class="to-runway"><div class="to-center"></div><div class="to-edge"></div></div></div>
+      <div class="to-plane">${SIDE_PLANE}</div>
+      <p class="to-text"><span>Cleared for takeoff</span></p>`;
+    document.body.appendChild(el);
+    setTimeout(done, 1500);
+    setTimeout(() => el.classList.add('out'), 1560);
+    setTimeout(() => el.remove(), 2200);
   }
 
+  function ringSvg(p) {
+    const r = 52, c = 2 * Math.PI * r;
+    return `<svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+      <defs><linearGradient id="ring-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2c14e"/><stop offset="1" stop-color="#d1952a"/></linearGradient></defs>
+      <circle class="ring-track" cx="60" cy="60" r="${r}"/>
+      <circle class="ring-fill" cx="60" cy="60" r="${r}" style="--c:${c.toFixed(1)};--off:${(c * (1 - Math.min(1, p))).toFixed(1)}"/>
+    </svg>`;
+  }
+
+  // Count numbers up when the dashboard appears.
+  function countUp(root) {
+    const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    root.querySelectorAll('[data-count]').forEach(el => {
+      const to = Number(el.dataset.count);
+      if (reduced || !to) { el.textContent = fmt(to); return; }
+      const t0 = performance.now(), dur = 1100;
+      const step = now => {
+        const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+        el.textContent = fmt(Math.round(to * e));
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  const HOW = [
+    { title: 'Hear the question', text: 'An examiner-style question, just like the real oral.',
+      svg: `<svg viewBox="0 0 120 84" aria-hidden="true"><rect class="il-card" x="8" y="10" width="86" height="54" rx="10"/><path class="il-card" d="M26 62 L20 77 L42 63 Z"/><rect class="il-line" x="20" y="23" width="54" height="6" rx="3"/><rect class="il-line soft" x="20" y="35" width="42" height="6" rx="3"/><rect class="il-line soft" x="20" y="47" width="28" height="6" rx="3"/><g class="il-bob"><circle class="il-gold" cx="98" cy="20" r="14"/><text x="98" y="26" text-anchor="middle" class="il-q">?</text></g></svg>` },
+    { title: 'Think it through', text: 'A short timer gives you a moment to gather your answer.',
+      svg: `<svg viewBox="0 0 120 84" aria-hidden="true"><circle class="il-dial" cx="60" cy="44" r="32"/>${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<line class="il-tick" x1="60" y1="16" x2="60" y2="21" transform="rotate(${a} 60 44)"/>`).join('')}<circle class="il-arc" cx="60" cy="44" r="25" pathLength="100" transform="rotate(-90 60 44)"/><line class="il-needle" x1="60" y1="44" x2="60" y2="22"/><circle class="il-hub" cx="60" cy="44" r="4"/></svg>` },
+    { title: 'Answer out loud', text: 'Say it like you would to the examiner. The mic writes it down.',
+      svg: `<svg viewBox="0 0 120 84" aria-hidden="true"><path class="il-wave w2" d="M27 14 q-13 20 0 40"/><path class="il-wave w1" d="M35 20 q-8 14 0 28"/><path class="il-wave w1" d="M85 20 q8 14 0 28"/><path class="il-wave w2" d="M93 14 q13 20 0 40"/><rect class="il-mic" x="50" y="10" width="20" height="38" rx="10"/><path class="il-stroke" d="M42 36 a18 18 0 0 0 36 0"/><line class="il-stroke" x1="60" y1="54" x2="60" y2="68"/><line class="il-stroke" x1="49" y1="70" x2="71" y2="70"/></svg>` },
+    { title: 'Get graded', text: 'See which key points you hit, then hear the simple answer.',
+      svg: `<svg viewBox="0 0 120 84" aria-hidden="true"><rect class="il-card" x="6" y="12" width="72" height="62" rx="10"/>${[28, 44, 60].map((y, i) => `<circle class="${i < 2 ? 'il-ok' : 'il-miss'}" cx="20" cy="${y}" r="6"/><path class="il-mark" d="${i < 2 ? `M17 ${y} l2.5 2.5 l4.5 -5` : `M17.5 ${y - 2.5} l5 5 M22.5 ${y - 2.5} l-5 5`}"/><rect class="il-line ${i ? 'soft' : ''}" x="31" y="${y - 3}" width="${[38, 32, 26][i]}" height="6" rx="3"/>`).join('')}<g class="il-pop"><circle class="il-badge" cx="96" cy="28" r="16"/><path class="il-mark big" d="M89 28 l5 5 l9 -10"/></g><path class="il-spk" d="M86 58 h5 l7 -6 v20 l-7 -6 h-5 z"/><path class="il-wave w1" d="M103 56 q4 6 0 12"/><path class="il-wave w2" d="M108 52 q7 10 0 20"/></svg>` }
+  ];
+
+  // ---------- home: a focused dashboard for the pilot's own checkride
   function viewHome() {
-    const S = Store.state;
+    const mid = goalId();
+    if (!mid) {
+      app.innerHTML = `<section class="hero"><p class="eyebrow">Welcome aboard</p><h1>Let's set up<br><span>your checkride.</span></h1></section>`;
+      return;
+    }
+    const S = Store.state, st = Store.status(mid), d = st.def, m = st.m;
     const h = new Date().getHours();
     const greet = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
     const streak = S.streak.last && Store.daysSince(S.streak.last) <= 1 ? S.streak.count : 0;
+    const mockAt = Math.round(d.goal * REQ.mockUnlock);
+    const toMock = Math.max(0, mockAt - m.points);
+    const reqsDone = st.reqs.filter(r => r.ok).length;
+    const review = Store.reviewDeck(mid).length;
+    const others = unlockedIds().filter(id => id !== mid);
+    const mockStat = st.mockPassed
+      ? `<div class="stat good"><b>Passed</b><small>Mock Oral, best ${pct(st.bestMock)}%</small></div>`
+      : st.mockUnlocked
+        ? `<div class="stat good"><b>Unlocked</b><small>Mock Oral is ready</small></div>`
+        : `<div class="stat accent"><b data-count="${toMock}">0</b><small>points to the Mock Oral</small></div>`;
+
     app.innerHTML = `
-      <section class="hero">
+      <section class="hero home-hero">
         <p class="eyebrow">${greet}, ${esc(S.profile.name || 'Captain')}</p>
-        <h1>You've done the work.<br><span>Now practice saying it.</span></h1>
-        <p class="lede">Pick your checkride. You'll get an examiner-style question and a short timer to think, and then it's your turn to answer out loud. Compare with a checkride-ready answer, refine it in your own words, and walk into your oral feeling calm and prepared.</p>
+        <h1>Your road to the<br><span>${esc(d.name)} checkride</span></h1>
         <div class="chips">
           <span class="chip">🔥 ${streak}-day streak</span>
-          <span class="chip">⭐ ${fmt(Store.totalPoints())} total points</span>
+          <span class="chip">⭐ ${fmt(m.points)} points</span>
+          <span class="chip">${st.rank.badge} ${esc(st.rank.name)}</span>
         </div>
       </section>
-      <section class="grid modules">${CTP.order.map(moduleCard).join('')}</section>
-      <section class="card">
+      <section class="card dash">
+        <div class="dash-top">
+          <div class="ring-wrap">${ringSvg(st.readiness)}<div class="ring-label"><b><span data-count="${pct(st.readiness)}">0</span>%</b><small>ready</small></div></div>
+          <div class="dash-info">
+            <div class="dash-cert"><span class="mcard-icon" aria-hidden="true">${d.icon}</span><div><strong>${esc(d.name)}</strong><small>${d.code} · ${d.questions.length} questions · ${d.scenarios.length} scenarios</small></div></div>
+            <div>${st.ready ? '<span class="flag ready">Ready for checkride</span>' : '<span class="flag hold">Hold short: not ready yet</span>'}</div>
+            <div class="dash-stats">
+              <div class="stat"><b data-count="${m.points}">0</b><small>of ${fmt(d.goal)} points</small></div>
+              ${mockStat}
+              <div class="stat"><b>${reqsDone}<i>/${st.reqs.length}</i></b><small>sign-off steps done</small></div>
+            </div>
+          </div>
+        </div>
+        ${st.mockUnlocked ? '' : `
+        <div class="mock-track">
+          <div class="mock-head"><span>📋 Road to the Mock Oral</span><span>${fmt(Math.min(m.points, mockAt))} / ${fmt(mockAt)}</span></div>
+          <div class="mock-bar"><span style="width:${Math.min(100, pct(m.points / mockAt))}%"></span><i class="mock-pin" aria-hidden="true">${PLANE}</i></div>
+        </div>`}
+        <button class="btn big block continue-btn" data-act="continue"><span>Continue practicing</span><span class="cb-plane" aria-hidden="true">${PLANE}</span></button>
+        <div class="dash-links">
+          <a href="#/m/${mid}">📊 Full progress</a>
+          <a href="#/m/${mid}/practice">🎛️ Custom flight</a>
+          <a href="#/m/${mid}/drills">🧭 Visual drills</a>
+          <a href="#/m/${mid}/scenarios">🗺️ Scenarios</a>
+          ${review ? `<button data-act="review" data-mid="${mid}">🔁 Review ${review}</button>` : ''}
+          ${st.mockUnlocked ? `<button data-act="mock" data-mid="${mid}">📋 Mock Oral</button>` : ''}
+        </div>
+      </section>
+      ${others.length ? `<section class="also">
+        <p class="eyebrow">Also unlocked for review</p>
+        <div class="also-list">${others.map(id => { const o = Store.status(id); return `<a class="also-item" href="#/m/${id}"><span class="mcard-icon" aria-hidden="true">${o.def.icon}</span><span><strong>${esc(o.def.name)}</strong><small>${pct(o.readiness)}% ready · ${fmt(o.m.points)} pts</small></span><span class="go" aria-hidden="true">→</span></a>`; }).join('')}</div>
+      </section>` : ''}
+      <section class="card how">
         <p class="eyebrow">How it works</p>
         <h2>One question at a time, out loud</h2>
-        <div class="how-steps">
-          <div><b>1</b>Read the examiner's question.</div>
-          <div><b>2</b>Think it through while the timer runs.</div>
-          <div><b>3</b>Answer out loud, and record yourself if you like.</div>
-          <div><b>4</b>Get graded on the key points, then hear the simple answer read aloud.</div>
-        </div>
-        <p class="faint" style="margin-top:12px">Earn points, master each topic, fly every checkride scenario, and pass a Mock Oral to unlock your <strong>Ready for Checkride</strong> sign-off.</p>
+        <ol class="how-flow">${HOW.map((s, i) => `<li><div class="how-art">${s.svg}</div><span class="how-n">${i + 1}</span><strong>${s.title}</strong><small>${s.text}</small></li>`).join('')}</ol>
+        <p class="faint" style="margin:14px 0 0">Earn points, master each topic, fly every checkride scenario, and pass the Mock Oral to unlock your <strong>Ready for Checkride</strong> sign-off.</p>
       </section>
-      <section class="banner hold">
+      <section class="banner hold compact">
         <h2><span class="sign-hold">HOLD SHORT</span> means back to the books</h2>
-        <p>Cleared to Pass helps you <strong>say</strong> what you already know. It doesn't replace studying. If a module shows <strong>Hold Short</strong>, you aren't checkride ready yet. Go back to your study materials, ground school, and your CFI first, then come back here to practice.</p>
+        <p>Cleared to Pass helps you <strong>say</strong> what you already know. If you're on Hold Short, go back to your study materials and your CFI first, then come back here to practice.</p>
       </section>`;
+    countUp(app);
   }
 
   // ---------- module dashboard
@@ -213,7 +316,7 @@
       </section>`;
 
     app.innerHTML = `
-      <a class="back" href="#/">← All checkrides</a>
+      <a class="back" href="#/">← Home</a>
       <div class="page-title">
         <p class="eyebrow" style="color:#ffd98f">${d.code} · ${st.rank.badge} ${esc(st.rank.name)}</p>
         <h1>${d.icon} ${esc(d.name)}</h1>
@@ -296,7 +399,7 @@
       S.settings.think = Number(f.get('think'));
       S.settings.breathe = !!f.get('breathe');
       Store.save();
-      startSession(mid, 'practice', { count: S.settings.count, think: S.settings.think, topics: chosen, breathe: S.settings.breathe });
+      takeoff(() => startSession(mid, 'practice', { count: S.settings.count, think: S.settings.think, topics: chosen, breathe: S.settings.breathe }));
     });
   }
 
@@ -425,6 +528,11 @@
         <div class="row"><input type="text" id="name" maxlength="40" value="${esc(S.profile.name)}" placeholder="Your name" style="flex:1;min-width:180px"><button class="btn" data-act="save-name">Save</button></div>
       </section>
       <section class="card">
+        <h2>Your checkride</h2>
+        <p class="faint">The checkride you're working toward. It unlocks that checkride and the ones before it, so you can stay focused. Progress in every checkride is kept, even when it's locked.</p>
+        <div class="goal-grid small">${CTP.order.map(id => goalCard(id, goalId() === id)).join('')}</div>
+      </section>
+      <section class="card">
         <h2>Appearance & practice</h2>
         <fieldset><legend>Theme</legend><div class="seg">
           ${[['auto', 'Match device'], ['day', '☀️ Dawn'], ['night', '🌙 Night flight']].map(([v, l]) => `<label><input type="radio" name="theme" value="${v}" ${S.settings.theme === v ? 'checked' : ''}>${l}</label>`).join('')}
@@ -444,7 +552,7 @@
       <section class="card">
         <h2>Start over</h2>
         <div class="row">
-          <select id="reset-mid" style="max-width:260px">${CTP.order.map(id => `<option value="${id}">${esc(CTP.modules[id].name)}</option>`).join('')}</select>
+          <select id="reset-mid" style="max-width:260px">${unlockedIds().map(id => `<option value="${id}">${esc(CTP.modules[id].name)}</option>`).join('')}</select>
           <button class="btn ghost" data-act="reset-mod">Reset this module</button>
         </div>
         <div class="row" style="margin-top:12px"><button class="btn ghost" data-act="clear-audio">Delete all voice recordings</button><button class="btn ghost" data-act="reset-all">Erase everything</button></div>
@@ -455,6 +563,13 @@
         <p>Grading is automatic: your spoken or typed answer is checked against the key points an examiner wants to hear. It's a practice score, not a judgment of your knowledge. The charts and instrument pictures are drawn for training and are not for navigation. The sign-off is a personal milestone, not an FAA endorsement.</p>
         <p class="faint" style="margin:0">Speech-to-text uses your browser's built-in speech recognition. Some browsers (like Chrome) send the audio to their own speech service to turn it into text. Saved recordings stay on this device.</p>
       </section>`;
+    document.querySelectorAll('.goal-card').forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.goal === goalId()) return;
+      S.profile.goal = b.dataset.goal;
+      Store.save();
+      toast(`Now working toward ${CTP.modules[b.dataset.goal].name}. Unlocked: ${unlocksFor(b.dataset.goal).map(id => CTP.modules[id].code).join(', ')}.`);
+      viewSettings();
+    }));
     document.querySelectorAll('input[name="theme"]').forEach(r => r.addEventListener('change', () => { S.settings.theme = r.value; Store.save(); applyTheme(); }));
     $('#autorec').addEventListener('change', e => { S.settings.autoRec = e.target.checked; Store.save(); });
     $('#autosay').addEventListener('change', e => { S.settings.autoSay = e.target.checked; Store.save(); });
@@ -464,7 +579,7 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        try { Store.importData(reader.result); applyTheme(); toast('Progress restored. Welcome back!'); viewSettings(); }
+        try { Store.importData(reader.result); applyTheme(); toast('Progress restored. Welcome back!'); viewSettings(); onboarding(); }
         catch (err) { toast(err.message || 'That file couldn\'t be restored.'); }
       };
       reader.readAsText(file);
@@ -507,32 +622,61 @@
       </section>`;
   }
 
-  // ---------- welcome
-  function maybeWelcome() {
+  // ---------- create your pilot profile
+  function goalCard(id, on) {
+    const d = CTP.modules[id];
+    return `<button type="button" class="goal-card ${on ? 'on' : ''}" role="radio" aria-checked="${on}" data-goal="${id}">
+      <span class="mcard-icon" aria-hidden="true">${d.icon}</span>
+      <span class="goal-text"><strong>${esc(d.name)}</strong><small>Unlocks ${unlocksFor(id).map(x => CTP.modules[x].code).join(' + ')}</small></span>
+      <span class="goal-check" aria-hidden="true">✓</span>
+    </button>`;
+  }
+
+  // New pilots enter a name and must choose the checkride they're working toward.
+  // Pilots from before checkride goals existed are only asked for the checkride.
+  function onboarding() {
     const S = Store.state;
-    if (S.profile.name || S.profile.welcomed) return;
+    if (goalId() || document.querySelector('.onboard')) return;
+    const returning = !!(S.profile.name || S.profile.welcomed);
+    let step = returning ? 2 : 1, choice = null;
     const back = document.createElement('div');
-    back.className = 'modal-back';
-    back.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="w-title">
-      <p class="eyebrow">Welcome aboard</p>
-      <h2 id="w-title">What should we call you?</h2>
-      <p class="muted">Your name appears in greetings and on your checkride sign-off. Your progress saves automatically on this device.</p>
-      <input type="text" id="w-name" maxlength="40" placeholder="Your name" autocomplete="given-name">
-      <div class="row" style="margin-top:14px"><button class="btn" id="w-go">Let's fly</button><button class="linkbtn" id="w-skip">Skip for now</button></div>
-    </div>`;
+    back.className = 'modal-back onboard';
     document.body.appendChild(back);
-    const input = $('#w-name', back);
-    input.focus();
-    const close = save => {
-      if (save) S.profile.name = input.value.trim();
-      S.profile.welcomed = true;
-      Store.save();
-      back.remove();
-      route();
+    const draw = () => {
+      back.innerHTML = step === 1 ? `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="w-title">
+        <div class="ob-steps"><span class="on"></span><span></span></div>
+        <p class="eyebrow">Create your pilot profile</p>
+        <h2 id="w-title">What should we call you?</h2>
+        <p class="muted">Your name appears in greetings and on your checkride sign-off. Everything saves on this device.</p>
+        <input type="text" id="w-name" maxlength="40" placeholder="Your name" autocomplete="given-name" value="${esc(S.profile.name)}">
+        <div class="row" style="margin-top:16px"><button class="btn" id="w-next">Next →</button></div>
+      </div>` : `<div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="w-title">
+        ${returning ? '' : '<div class="ob-steps"><span class="on"></span><span class="on"></span></div>'}
+        <p class="eyebrow">${returning ? 'One quick thing' : 'Create your pilot profile'}</p>
+        <h2 id="w-title">Which checkride are you working toward?</h2>
+        <p class="muted">We'll unlock that checkride and the ones before it, so you can stay focused. You can change it later in Settings.</p>
+        <div class="goal-grid" role="radiogroup" aria-labelledby="w-title">${CTP.order.map(id => goalCard(id, choice === id)).join('')}</div>
+        <div class="row" style="margin-top:16px">${returning ? '' : '<button class="btn ghost" id="w-back">← Back</button>'}<span class="spacer"></span><button class="btn" id="w-go" ${choice ? '' : 'disabled'}>Start flying ✈</button></div>
+      </div>`;
+      if (step === 1) {
+        const input = $('#w-name', back);
+        input.focus();
+        const next = () => { S.profile.name = input.value.trim(); step = 2; draw(); };
+        $('#w-next', back).onclick = next;
+        input.addEventListener('keydown', e => { if (e.key === 'Enter') next(); });
+      } else {
+        back.querySelectorAll('.goal-card').forEach(b => b.addEventListener('click', () => { choice = b.dataset.goal; draw(); $('#w-go', back).focus(); }));
+        if ($('#w-back', back)) $('#w-back', back).onclick = () => { step = 1; draw(); };
+        $('#w-go', back).onclick = () => {
+          if (!choice) return;
+          S.profile.goal = choice;
+          S.profile.welcomed = true;
+          Store.save();
+          takeoff(() => { back.remove(); location.hash = '#/'; route(); });
+        };
+      }
     };
-    $('#w-go', back).onclick = () => close(true);
-    $('#w-skip', back).onclick = () => close(false);
-    input.addEventListener('keydown', e => { if (e.key === 'Enter') close(true); });
+    draw();
   }
 
   // ---------- sessions
@@ -545,9 +689,14 @@
     let items = [];
     let sid = opts.sid || null;
     if (kind === 'practice') {
-      const pool = d.questions.filter(q => !opts.topics || opts.topics.includes(q.t));
+      let pool = shuffle(d.questions.filter(q => !opts.topics || opts.topics.includes(q.t)));
+      if (opts.smart) {
+        // Continue practicing: new questions and ones graded "Needs work" come first.
+        const rank = q => { const r = Store.history(mid, q.id); if (!r.length) return 0; const v = r[r.length - 1].v; return v === 'needs' ? 0.5 : v === 'mostly' ? 1 : 2; };
+        pool = pool.map(q => [rank(q) + Math.random() * 0.9, q]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+      }
       const n = opts.count === 'all' ? pool.length : Math.min(Number(opts.count) || 10, pool.length);
-      items = shuffle(pool).slice(0, n).map(q => ({ type: 'q', q }));
+      items = pool.slice(0, n).map(q => ({ type: 'q', q }));
     } else if (kind === 'review') {
       items = shuffle(Store.reviewDeck(mid)).map(q => ({ type: 'q', q }));
     } else if (kind === 'scenario') {
@@ -1081,6 +1230,12 @@
       if (b.getAttribute('aria-disabled') === 'true') return toast(`The Mock Oral unlocks at ${fmt(Math.round(CTP.modules[mid].goal * REQ.mockUnlock))} points. Keep practicing!`);
       startSession(mid, 'mock', { breathe: Store.state.settings.breathe });
     },
+    continue() {
+      const mid = goalId(), S = Store.state;
+      if (!mid) return onboarding();
+      const count = S.settings.count === 'all' ? 10 : S.settings.count;
+      takeoff(() => startSession(mid, 'practice', { count, think: S.settings.think, breathe: S.settings.breathe, smart: true }));
+    },
     warmup(b) { startSession(b.dataset.mid, 'practice', { count: 10, breathe: true }); },
     scenario(b) { startSession(b.dataset.mid, 'scenario', { sid: b.dataset.sid, breathe: false }); },
     topics(b) { document.querySelectorAll('input[name="topic"]').forEach(c => { c.checked = b.dataset.on === '1'; }); },
@@ -1108,7 +1263,7 @@
       if (confirm('Delete all voice recordings on this device?')) { await Voice.DB.clear(); toast('Recordings deleted.'); }
     },
     'reset-all'() {
-      if (confirm('Erase everything, including your name, progress, and notes? Consider downloading a backup first.')) { Store.resetAll(); applyTheme(); location.hash = '#/'; route(); maybeWelcome(); }
+      if (confirm('Erase everything, including your name, progress, and notes? Consider downloading a backup first.')) { Store.resetAll(); applyTheme(); location.hash = '#/'; route(); onboarding(); }
     }
   };
 
@@ -1241,7 +1396,7 @@
 
   applyTheme();
   route();
-  maybeWelcome();
+  onboarding();
   if (!Store.storageOk) toast('Heads up: this browser isn\'t allowing saves, so progress may not stick.');
   Store.save();
 })();
